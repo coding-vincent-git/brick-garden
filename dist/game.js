@@ -11,6 +11,8 @@ const radius = 7;
 const paddle = { x: 400, y: 499, width: 112, height: 15 };
 const ball = { x: 400, y: 490, vx: 0, vy: 0 };
 const colors = ['#c4d77e', '#a9cd77', '#85b96a', '#6da65d', '#58955a'];
+const flowers = ['#ff9cc7', '#ffe386', '#cab1ff', '#ffac83', '#a2eee0', '#ffcae5'];
+const bloomDuration = 1.2;
 // Each string is a row. A 1 plants a tile, a 0 leaves a gap, and the row
 // index selects its canopy color from the palette above.
 const gardens = [
@@ -54,7 +56,11 @@ function dockBall() {
 /** Build the current garden and reset its clock and positions. */
 function fillGarden() {
   tiles = gardens[level].flatMap((row, r) => [...row].flatMap((cell, c) =>
-    cell === '1' ? [{ x: 55 + c * 78, y: 53 + r * 43, w: 66, h: 32, color: colors[r], state: 'leaf' }] : []));
+    cell === '1' ? [{
+      x: 55 + c * 78, y: 53 + r * 43, w: 66, h: 32,
+      color: colors[r], flower: flowers[(c + r * 2 + level) % flowers.length],
+      bloomAt: -.52 + c * .025, state: 'leaf',
+    }] : []));
   time = 0;
   particles = [];
   paddle.x = width / 2;
@@ -177,7 +183,10 @@ function step(dt) {
     // Wait until the ball leaves the tile bounds before growing the canopy.
     if (tile.state === 'root' && time >= tile.until &&
         (ball.x < tile.x - radius || ball.x > tile.x + tile.w + radius ||
-         ball.y < tile.y - radius || ball.y > tile.y + tile.h + radius)) tile.state = 'leaf';
+         ball.y < tile.y - radius || ball.y > tile.y + tile.h + radius)) {
+      tile.state = 'leaf';
+      tile.bloomAt = time;
+    }
   }
   for (const p of particles) {
     p.x += p.vx * dt;
@@ -249,30 +258,60 @@ function shape(x, y, w, h, r, fill, outline) {
   }
 }
 
-/** Draw the root or leaf icon around its center using canvas paths. */
-function sprig(x, y, rooted, color) {
+/** Draw the exposed root icon around its center. */
+function drawRoots(x, y) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.strokeStyle = ctx.fillStyle = color;
+  ctx.strokeStyle = '#efc488';
   ctx.lineWidth = 1.25;
   ctx.lineCap = 'round';
-  if (rooted) {
+  ctx.beginPath();
+  ctx.moveTo(-7, -6); ctx.lineTo(0, -2); ctx.lineTo(8, -7);
+  ctx.moveTo(0, -6); ctx.lineTo(0, 8);
+  ctx.moveTo(-10, 5); ctx.lineTo(-5, 1); ctx.lineTo(0, -2); ctx.lineTo(4, 2); ctx.lineTo(10, 5);
+  ctx.moveTo(-5, 1); ctx.lineTo(-5, 7);
+  ctx.moveTo(4, 2); ctx.lineTo(5, 7);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Paint a sprout whose stem rises and petals open on the garden clock. */
+function drawFlower(x, y, color, age) {
+  const progress = Math.min(1, Math.max(0, age / bloomDuration));
+  const growth = 1 - (1 - progress) ** 2;
+  const tip = 3 - 12 * growth;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = '#284d31';
+  ctx.fillStyle = '#284d31';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(-2, -4, 1, tip);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(-3.5, -2, 4.5, 1.7, .44, 0, Math.PI * 2);
+  ctx.ellipse(3.2, -2.2, 4, 1.5, -.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.translate(1, tip);
+  const opening = .22 + .78 * growth;
+  ctx.scale(opening, opening);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = '#324433';
+  ctx.lineWidth = .7;
+  for (let petal = 0; petal < 5; petal++) {
+    const angle = petal * Math.PI * 2 / 5 - Math.PI / 2;
     ctx.beginPath();
-    ctx.moveTo(-7, -6); ctx.lineTo(0, -2); ctx.lineTo(8, -7);
-    ctx.moveTo(0, -6); ctx.lineTo(0, 8);
-    ctx.moveTo(-10, 5); ctx.lineTo(-5, 1); ctx.lineTo(0, -2); ctx.lineTo(4, 2); ctx.lineTo(10, 5);
-    ctx.moveTo(-5, 1); ctx.lineTo(-5, 7);
-    ctx.moveTo(4, 2); ctx.lineTo(5, 7);
-    ctx.stroke();
-  } else {
-    ctx.beginPath();
-    ctx.moveTo(-10, 8); ctx.quadraticCurveTo(-2, 2, 8, -7);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(-4, 3); ctx.quadraticCurveTo(-1, -10, 11, -9); ctx.quadraticCurveTo(9, 2, -4, 3);
-    ctx.moveTo(-5, 4); ctx.quadraticCurveTo(-13, 3, -12, -4); ctx.quadraticCurveTo(-5, -2, -5, 4);
+    ctx.ellipse(Math.cos(angle) * 4.7, Math.sin(angle) * 4.7, 3.9, 2.9, angle, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
   }
+  ctx.fillStyle = '#fff1af';
+  ctx.beginPath();
+  ctx.arc(0, 0, 2.7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -303,10 +342,12 @@ function draw() {
       shape(x, y + 3, w, h, 6, '#0b170d80');
       shape(x, y, w, h, 6, color);
       shape(x + 2, y + 2, w - 4, h - 4, 4, null, '#efffd350');
-      sprig(x + w / 2, y + h / 2, false, '#203b2a');
+      drawFlower(x + w / 2 - 16, y + 24, tile.flower, time - tile.bloomAt - .16);
+      drawFlower(x + w / 2, y + 22, tile.flower, time - tile.bloomAt);
+      drawFlower(x + w / 2 + 16, y + 25, tile.flower, time - tile.bloomAt - .3);
     } else {
       shape(x, y, w, h, 6, '#514131', '#906d49');
-      sprig(x + w / 2, y + 14, true, '#efc488');
+      drawRoots(x + w / 2, y + 14);
       ctx.fillStyle = '#edb36d';
       ctx.fillRect(x + 5, y + 26, (w - 10) * Math.max(0, (tile.until - time) / 13), 2);
     }
