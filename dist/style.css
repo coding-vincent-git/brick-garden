@@ -1,0 +1,59 @@
+* { box-sizing: border-box; }
+:root { color-scheme: dark; font-family: "Trebuchet MS", system-ui, sans-serif; color: #edf4d9; background: #111c16; }
+body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 40% 0%, #23392a, #111c16 73%); }
+main { max-width: 1210px; margin: auto; padding: 36px 30px 24px; }
+header, .brand, .numbers, .board-footer { display: flex; align-items: center; }
+header { justify-content: space-between; padding-bottom: 24px; }
+.brand { gap: 14px; }
+.emblem { display: grid; place-items: center; background: #c9ec8b; color: #263921; font-size: 31px; width: 51px; height: 51px; border-radius: 15px; }
+h1, h2, p { margin: 0; }
+h1, h2 { font-family: Georgia, serif; font-weight: normal; }
+h1 { font-size: clamp(29px, 4vw, 43px); line-height: 1; letter-spacing: -.04em; }
+.brand p, .label { color: #a8bc9c; font-size: .875rem; letter-spacing: .13em; font-weight: bold; }
+.brand p { margin-top: 6px; font-size: .75rem; }
+button { cursor: pointer; background: #203326; color: inherit; border: 1px solid #415743; border-radius: 10px; padding: 11px 14px; font-family: inherit; font-size: .9rem; font-weight: bold; }
+button:hover:not(:disabled) { filter: brightness(1.18); }
+button:focus-visible { outline: 2px solid #d9f89a; outline-offset: 3px; }
+button:disabled { opacity: .5; cursor: default; }
+kbd { font: inherit; font-size: .75rem; margin-left: 7px; padding: 3px 6px; border: 1px solid currentColor; border-radius: 4px; opacity: .78; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 252px; gap: 18px; align-items: start; }
+.game, .panel { background: #1c2c21; border: 1px solid #3b503e; border-radius: 16px; overflow: hidden; }
+.board { position: relative; touch-action: none; }
+canvas { display: block; width: 100%; }
+#overlay { position: absolute; inset: 0; display: grid; place-items: center; padding-top: 15%; background: linear-gradient(transparent 29%, #101e16b0 58%, #101e1660); text-align: center; }
+#overlay[hidden] { display: none; }
+#message { background: #18291fed; border: 1px solid #516749; border-radius: 16px; padding: 20px 28px; box-shadow: 0 10px 36px #070f0a80; }
+#headline { font-size: clamp(26px, 4vw, 44px); letter-spacing: -.04em; }
+#description { margin: 8px 0 16px; color: #c0cdb3; line-height: 1.4; }
+#action { background: #d3f28f; color: #263721; border-color: #d3f28f; }
+.board-footer { justify-content: center; gap: 25px; border-top: 1px solid #3b503e; padding: 13px 8px; color: #bfccb4; font-size: .875rem; }
+.board-footer b { margin-right: 5px; color: #e8f2cf; font-size: .78rem; }
+aside { display: grid; gap: 14px; }
+.score { padding: 17px; border-bottom: 1px solid #3b503e; }
+.score strong { display: block; margin-top: 6px; font: 2.45rem/1 ui-monospace, monospace; color: #d3f28f; }
+.numbers { justify-content: space-between; padding: 15px 17px; gap: 8px; }
+.numbers strong { display: block; margin-top: 6px; }
+#lives { color: #f1ce80; white-space: nowrap; }
+.guide { padding: 17px; }
+.guide h2 { font-size: 1.6rem; margin-bottom: 14px; }
+.sample { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; }
+.sample p { margin-top: 3px; color: #bac8af; font-size: .9rem; line-height: 1.35; }
+.chip { flex: 0 0 35px; height: 31px; display: grid; place-items: center; border-radius: 6px; font-size: 22px; }
+.leaf { background: #91b96a; color: #263821; }
+.root { background: #594536; color: #f0c992; }
+.timer { background: #433e28; color: #eac775; }
+footer { color: #bccbb0; margin-top: 18px; font-size: .9rem; }
+footer span { color: #c9ec8b; margin-right: 6px; }
+@media (max-width: 800px) {
+  main { padding: 20px 14px; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  aside { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  #restart { grid-column: 1 / -1; }
+}
+@media (max-width: 470px) {
+  aside { grid-template-columns: 1fr; }
+  #message { padding: 10px 13px; }
+  #description { font-size: .875rem; margin: 4px 0 9px; }
+  #overlay { padding-top: 21%; }
+  .emblem { width: 41px; height: 41px; }
+}

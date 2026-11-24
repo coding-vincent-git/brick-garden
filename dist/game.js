@@ -1,0 +1,318 @@
+const canvas = document.querySelector('#field');
+const ctx = canvas.getContext('2d');
+const byId = id => document.getElementById(id);
+const { width, height } = canvas;
+const radius = 7;
+const paddle = { x: 400, y: 499, width: 112, height: 15 };
+const ball = { x: 400, y: 490, vx: 0, vy: 0 };
+const colors = ['#c4d77e', '#a9cd77', '#85b96a', '#6da65d', '#58955a'];
+const gardens = [
+  ['011111110', '111111111', '111111111', '011111110'],
+  ['110010011', '111111111', '011111110', '001111100', '000111000'],
+  ['101010101', '111111111', '011111110', '111111111', '101010101'],
+];
+const keys = new Set();
+let tiles, level, score, lives, mode, previousMode, time, particles, trail;
+
+function hud() {
+  byId('score').textContent = String(score).padStart(4, '0');
+  byId('level').textContent = `${level + 1} / ${gardens.length}`;
+  byId('lives').textContent = Array.from({ length: 3 }, (_, i) => i < lives ? '●' : '○').join(' ');
+  byId('lives').setAttribute('aria-label', `${lives} balls left`);
+}
+
+function show(next, title = '', description = '', button = '') {
+  mode = next;
+  byId('overlay').hidden = ['play', 'serve'].includes(next);
+  byId('headline').textContent = title;
+  byId('description').textContent = description;
+  byId('action').replaceChildren(document.createTextNode(button + ' '));
+  const key = document.createElement('kbd');
+  key.textContent = 'Space';
+  byId('action').append(key);
+  byId('pause').disabled = !['play', 'serve', 'paused'].includes(next);
+  byId('pause').firstChild.textContent = next === 'paused' ? 'Resume ' : 'Pause ';
+}
+
+function dockBall() {
+  ball.x = paddle.x;
+  ball.y = paddle.y - radius - 2;
+  trail = [];
+}
+
+function fillGarden() {
+  tiles = gardens[level].flatMap((row, r) => [...row].flatMap((cell, c) =>
+    cell === '1' ? [{ x: 55 + c * 78, y: 53 + r * 43, w: 66, h: 32, color: colors[r], state: 'leaf' }] : []));
+  time = 0;
+  particles = [];
+  paddle.x = width / 2;
+  dockBall();
+  hud();
+}
+
+function reset() {
+  level = score = 0;
+  lives = 3;
+  fillGarden();
+  show('intro', 'Ready to grow?', 'Break the leaves. Hit the exposed roots before the bricks grow back.', 'Play game');
+}
+
+function launch() {
+  if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+  ball.vx = (level % 2 ? -1 : 1) * 155;
+  ball.vy = -315 - level * 22;
+  show('play');
+}
+
+function togglePause() {
+  if (mode === 'paused') show(previousMode);
+  else if (mode === 'play' || mode === 'serve') {
+    previousMode = mode;
+    show('paused', 'Taking a breather?', 'Your garden is on hold.', 'Resume');
+  }
+}
+
+function act() {
+  if (mode === 'paused') togglePause();
+  else if (mode === 'intro' || mode === 'serve') launch();
+  else if (mode === 'next') {
+    level++;
+    fillGarden();
+    launch();
+  } else if (mode === 'lost' || mode === 'won') {
+    reset();
+    launch();
+  }
+}
+
+function move(x) {
+  paddle.x = Math.max(16 + paddle.width / 2, Math.min(width - 16 - paddle.width / 2, x));
+  if (mode === 'serve' || mode === 'intro') dockBall();
+}
+
+byId('action').onclick = act;
+byId('pause').onclick = togglePause;
+byId('restart').onclick = reset;
+canvas.addEventListener('pointermove', event => {
+  if (!['play', 'serve', 'intro'].includes(mode)) return;
+  const box = canvas.getBoundingClientRect();
+  move((event.clientX - box.left) * width / box.width);
+});
+canvas.addEventListener('pointerdown', event => {
+  if (mode !== 'serve') return;
+  const box = canvas.getBoundingClientRect();
+  move((event.clientX - box.left) * width / box.width);
+  launch();
+});
+window.addEventListener('keydown', event => {
+  if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(event.code)) {
+    event.preventDefault();
+    keys.add(event.code);
+  }
+  if (event.code === 'Space' && !(event.target instanceof HTMLButtonElement)) {
+    event.preventDefault();
+    if (!event.repeat) act();
+  }
+  if (!event.repeat && ['KeyP', 'Escape'].includes(event.code)) togglePause();
+});
+window.addEventListener('keyup', event => keys.delete(event.code));
+window.addEventListener('blur', () => {
+  keys.clear();
+  if (mode === 'play') togglePause();
+});
+
+function hit(tile) {
+  const clearing = tile.state === 'root';
+  tile.state = clearing ? 'clear' : 'root';
+  tile.until = time + 13;
+  score += clearing ? 35 : 10;
+  hud();
+  for (let i = 0; i < 12; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 30 + Math.random() * 105;
+    particles.push({
+      x: ball.x, y: ball.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      life: .25 + Math.random() * .28, color: clearing ? '#efc488' : tile.color,
+    });
+  }
+  if (tiles.every(plant => plant.state === 'clear')) {
+    if (level === gardens.length - 1) show('won', 'Garden cleared!', `Final score · ${score}`, 'Play again');
+    else show('next', 'Garden cleared!', 'A new garden is ready for you.', 'Next garden');
+  }
+}
+
+function step(dt) {
+  const direction = Number(keys.has('ArrowRight') || keys.has('KeyD')) - Number(keys.has('ArrowLeft') || keys.has('KeyA'));
+  if (direction && ['play', 'serve'].includes(mode)) move(paddle.x + direction * 510 * dt);
+  if (mode !== 'play' && mode !== 'serve') return;
+  time += dt;
+  for (const tile of tiles) {
+    if (tile.state === 'root' && time >= tile.until &&
+        (ball.x < tile.x - radius || ball.x > tile.x + tile.w + radius ||
+         ball.y < tile.y - radius || ball.y > tile.y + tile.h + radius)) tile.state = 'leaf';
+  }
+  for (const p of particles) {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+  }
+  particles = particles.filter(p => p.life > 0);
+  if (mode !== 'play') return;
+
+  const lastX = ball.x;
+  const lastY = ball.y;
+  ball.x += ball.vx * dt;
+  ball.y += ball.vy * dt;
+  if (ball.x < 16 + radius || ball.x > width - 16 - radius) {
+    ball.x = Math.max(16 + radius, Math.min(width - 16 - radius, ball.x));
+    ball.vx *= -1;
+  }
+  if (ball.y < 16 + radius) {
+    ball.y = 16 + radius;
+    ball.vy = Math.abs(ball.vy);
+  }
+  if (ball.vy > 0 && lastY + radius <= paddle.y && ball.y + radius >= paddle.y &&
+      Math.abs(ball.x - paddle.x) <= paddle.width / 2 + radius) {
+    const offset = Math.max(-1, Math.min(1, (ball.x - paddle.x) / (paddle.width / 2)));
+    const angle = Math.abs(offset) < .08 ? (ball.vx < 0 ? -.08 : .08) : offset * 1.08;
+    const speed = Math.min(545, Math.hypot(ball.vx, ball.vy) + 6);
+    ball.y = paddle.y - radius;
+    ball.vx = Math.sin(angle) * speed;
+    ball.vy = -Math.cos(angle) * speed;
+  }
+  for (const tile of tiles) {
+    if (tile.state === 'clear' || ball.x <= tile.x - radius || ball.x >= tile.x + tile.w + radius ||
+        ball.y <= tile.y - radius || ball.y >= tile.y + tile.h + radius) continue;
+    if (lastY <= tile.y - radius || lastY >= tile.y + tile.h + radius) {
+      ball.y = lastY;
+      ball.vy *= -1;
+    } else {
+      ball.x = lastX;
+      ball.vx *= -1;
+    }
+    hit(tile);
+    break;
+  }
+  if (ball.y > height + radius) {
+    lives--;
+    hud();
+    if (lives === 0) show('lost', 'Out of balls', `Final score · ${score}`, 'Try again');
+    else {
+      dockBall();
+      show('serve');
+    }
+  }
+}
+
+function shape(x, y, w, h, r, fill, outline) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  if (outline) {
+    ctx.strokeStyle = outline;
+    ctx.stroke();
+  }
+}
+
+function sprig(x, y, rooted, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = ctx.fillStyle = color;
+  ctx.lineWidth = 1.25;
+  ctx.lineCap = 'round';
+  if (rooted) {
+    ctx.beginPath();
+    ctx.moveTo(-7, -6); ctx.lineTo(0, -2); ctx.lineTo(8, -7);
+    ctx.moveTo(0, -6); ctx.lineTo(0, 8);
+    ctx.moveTo(-10, 5); ctx.lineTo(-5, 1); ctx.lineTo(0, -2); ctx.lineTo(4, 2); ctx.lineTo(10, 5);
+    ctx.moveTo(-5, 1); ctx.lineTo(-5, 7);
+    ctx.moveTo(4, 2); ctx.lineTo(5, 7);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(-10, 8); ctx.quadraticCurveTo(-2, 2, 8, -7);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-4, 3); ctx.quadraticCurveTo(-1, -10, 11, -9); ctx.quadraticCurveTo(9, 2, -4, 3);
+    ctx.moveTo(-5, 4); ctx.quadraticCurveTo(-13, 3, -12, -4); ctx.quadraticCurveTo(-5, -2, -5, 4);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+const backdrop = document.createElement('canvas');
+backdrop.width = width;
+backdrop.height = height;
+const bg = backdrop.getContext('2d');
+const gradient = bg.createLinearGradient(0, 0, 0, height);
+gradient.addColorStop(0, '#253c2b');
+gradient.addColorStop(1, '#14261c');
+bg.fillStyle = gradient;
+bg.fillRect(0, 0, width, height);
+bg.fillStyle = '#b0d6a020';
+for (let y = 24; y < height; y += 16) {
+  for (let x = 24; x < width; x += 16) bg.fillRect(x, y, 1.2, 1.2);
+}
+
+function draw() {
+  ctx.drawImage(backdrop, 0, 0);
+  shape(15.5, 15.5, 769, 509, 10, null, '#73977370');
+  for (const tile of tiles) {
+    const { x, y, w, h, color, state } = tile;
+    if (state === 'clear') {
+      shape(x, y, w, h, 6, null, '#78966f29');
+    } else if (state === 'leaf') {
+      shape(x, y + 3, w, h, 6, '#0b170d80');
+      shape(x, y, w, h, 6, color);
+      shape(x + 2, y + 2, w - 4, h - 4, 4, null, '#efffd350');
+      sprig(x + w / 2, y + h / 2, false, '#203b2a');
+    } else {
+      shape(x, y, w, h, 6, '#514131', '#906d49');
+      sprig(x + w / 2, y + 14, true, '#efc488');
+      ctx.fillStyle = '#edb36d';
+      ctx.fillRect(x + 5, y + 26, (w - 10) * Math.max(0, (tile.until - time) / 13), 2);
+    }
+  }
+  for (const p of particles) {
+    ctx.globalAlpha = Math.min(1, p.life * 4);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, 3, 3);
+  }
+  ctx.globalAlpha = 1;
+  if (mode === 'play') {
+    trail.push({ x: ball.x, y: ball.y });
+    if (trail.length > 7) trail.shift();
+  }
+  trail.forEach((point, i) => {
+    ctx.globalAlpha = .045 * i;
+    shape(point.x - 4, point.y - 4, 8, 8, 4, '#ffe4a3');
+  });
+  ctx.globalAlpha = 1;
+  shape(paddle.x - paddle.width / 2, paddle.y, paddle.width, paddle.height, 7, '#caed92');
+  shape(paddle.x - paddle.width / 2 + 7, paddle.y + 3, paddle.width - 14, 2, 1, '#f2ffda9e');
+  shape(ball.x - radius, ball.y - radius, radius * 2, radius * 2, radius, '#ffe2a0');
+  if (mode === 'serve') {
+    ctx.fillStyle = '#edf4d9';
+    ctx.font = 'bold 18px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText('Press Space or tap to launch', width / 2, 427);
+  }
+}
+
+let last = 0;
+let accumulation = 0;
+function frame(now) {
+  accumulation += Math.min(.04, (now - (last || now)) / 1000);
+  last = now;
+  while (accumulation >= 1 / 240) {
+    step(1 / 240);
+    accumulation -= 1 / 240;
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+reset();
+requestAnimationFrame(frame);
