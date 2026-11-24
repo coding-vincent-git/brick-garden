@@ -11,7 +11,7 @@ const radius = 7;
 const paddle = { x: 400, y: 499, width: 112, height: 15 };
 const ball = { x: 400, y: 490, vx: 0, vy: 0 };
 const colors = ['#c4d77e', '#a9cd77', '#85b96a', '#6da65d', '#58955a'];
-const flowers = ['#ff9cc7', '#ffe386', '#cab1ff', '#ffac83', '#a2eee0', '#ffcae5'];
+const flowers = ['#ff64b3', '#ffde47', '#c298ff', '#ff895c', '#55f0d5', '#ffb8ef'];
 const bloomDuration = 1.2;
 // Each string is a row. A 1 plants a tile, a 0 leaves a gap, and the row
 // index selects its canopy color from the palette above.
@@ -57,7 +57,7 @@ function dockBall() {
 function fillGarden() {
   tiles = gardens[level].flatMap((row, r) => [...row].flatMap((cell, c) =>
     cell === '1' ? [{
-      x: 55 + c * 78, y: 53 + r * 43, w: 66, h: 32,
+      x: 55 + c * 78, y: 61 + r * 51, w: 66, h: 32,
       color: colors[r], flower: flowers[(c + r * 2 + level) % flowers.length],
       bloomAt: -.52 + c * .025, state: 'leaf',
     }] : []));
@@ -275,23 +275,29 @@ function drawRoots(x, y) {
   ctx.restore();
 }
 
-/** Paint a sprout whose stem rises and petals open on the garden clock. */
-function drawFlower(x, y, color, age) {
+/** Grow a flower up from its anchor near the top edge of the brick. */
+function drawFlower(x, y, color, age, height) {
   const progress = Math.min(1, Math.max(0, age / bloomDuration));
   const growth = 1 - (1 - progress) ** 2;
-  const tip = 3 - 12 * growth;
+  const tip = -2 - (height - 2) * growth;
   ctx.save();
   ctx.translate(x, y);
-  ctx.strokeStyle = '#284d31';
-  ctx.fillStyle = '#284d31';
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = '#245334';
+  ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.quadraticCurveTo(-2, -4, 1, tip);
+  ctx.quadraticCurveTo(-2, tip / 2, 1, tip);
+  ctx.stroke();
+  ctx.strokeStyle = '#86ed79';
+  ctx.lineWidth = 1.6;
   ctx.stroke();
   ctx.beginPath();
-  ctx.ellipse(-3.5, -2, 4.5, 1.7, .44, 0, Math.PI * 2);
-  ctx.ellipse(3.2, -2.2, 4, 1.5, -.5, 0, Math.PI * 2);
+  ctx.ellipse(-3.5, tip * .34, 4.5, 1.7, .44, 0, Math.PI * 2);
+  ctx.fillStyle = '#3f9b55';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(3.2, tip * .55, 4, 1.5, -.5, 0, Math.PI * 2);
+  ctx.fillStyle = '#86ed79';
   ctx.fill();
 
   ctx.translate(1, tip);
@@ -342,9 +348,10 @@ function draw() {
       shape(x, y + 3, w, h, 6, '#0b170d80');
       shape(x, y, w, h, 6, color);
       shape(x + 2, y + 2, w - 4, h - 4, 4, null, '#efffd350');
-      drawFlower(x + w / 2 - 16, y + 24, tile.flower, time - tile.bloomAt - .16);
-      drawFlower(x + w / 2, y + 22, tile.flower, time - tile.bloomAt);
-      drawFlower(x + w / 2 + 16, y + 25, tile.flower, time - tile.bloomAt - .3);
+      // The row gap leaves room for the tallest blossom above the brick.
+      drawFlower(x + w / 2 - 17, y + 11, tile.flower, time - tile.bloomAt - .16, 16);
+      drawFlower(x + w / 2, y + 11, tile.flower, time - tile.bloomAt, 21);
+      drawFlower(x + w / 2 + 17, y + 11, tile.flower, time - tile.bloomAt - .3, 14);
     } else {
       shape(x, y, w, h, 6, '#514131', '#906d49');
       drawRoots(x + w / 2, y + 14);
