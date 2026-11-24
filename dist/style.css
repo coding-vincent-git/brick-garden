@@ -1,3 +1,4 @@
+/* Page palette, typography, and shared control styles. */
 * { box-sizing: border-box; }
 :root { color-scheme: dark; font-family: "Trebuchet MS", system-ui, sans-serif; color: #edf4d9; background: #111c16; }
 body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 40% 0%, #23392a, #111c16 73%); }
@@ -18,6 +19,7 @@ button:disabled { opacity: .5; cursor: default; }
 kbd { font: inherit; font-size: .75rem; margin-left: 7px; padding: 3px 6px; border: 1px solid currentColor; border-radius: 4px; opacity: .78; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 252px; gap: 18px; align-items: start; }
 .game, .panel { background: #1c2c21; border: 1px solid #3b503e; border-radius: 16px; overflow: hidden; }
+/* Keep touch gestures on the board available for steering the paddle. */
 .board { position: relative; touch-action: none; }
 canvas { display: block; width: 100%; }
 #overlay { position: absolute; inset: 0; display: grid; place-items: center; padding-top: 15%; background: linear-gradient(transparent 29%, #101e16b0 58%, #101e1660); text-align: center; }
@@ -44,6 +46,7 @@ aside { display: grid; gap: 14px; }
 .timer { background: #433e28; color: #eac775; }
 footer { color: #bccbb0; margin-top: 18px; font-size: .9rem; }
 footer span { color: #c9ec8b; margin-right: 6px; }
+/* Move the sidebar below the game on narrow screens, then stack its panels. */
 @media (max-width: 800px) {
   main { padding: 20px 14px; }
   .layout { grid-template-columns: minmax(0, 1fr); }

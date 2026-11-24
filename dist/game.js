@@ -1,3 +1,8 @@
+/**
+ * Browser entry point. The canvas uses a fixed 800 × 540 coordinate space
+ * that CSS scales to fit. Positions are in canvas pixels, velocities in
+ * pixels per second, and simulation durations in seconds.
+ */
 const canvas = document.querySelector('#field');
 const ctx = canvas.getContext('2d');
 const byId = id => document.getElementById(id);
@@ -6,12 +11,16 @@ const radius = 7;
 const paddle = { x: 400, y: 499, width: 112, height: 15 };
 const ball = { x: 400, y: 490, vx: 0, vy: 0 };
 const colors = ['#c4d77e', '#a9cd77', '#85b96a', '#6da65d', '#58955a'];
+// Each string is a row. A 1 plants a tile, a 0 leaves a gap, and the row
+// index selects its canopy color from the palette above.
 const gardens = [
   ['011111110', '111111111', '111111111', '011111110'],
   ['110010011', '111111111', '011111110', '001111100', '000111000'],
   ['101010101', '111111111', '011111110', '111111111', '101010101'],
 ];
 const keys = new Set();
+// Modes: intro, serve, play, paused, next, lost, won.
+// The garden clock runs during play and while serving. Overlays freeze it.
 let tiles, level, score, lives, mode, previousMode, time, particles, trail;
 
 function hud() {
@@ -21,6 +30,7 @@ function hud() {
   byId('lives').setAttribute('aria-label', `${lives} balls left`);
 }
 
+/** Change modes and synchronize the overlay and pause button. */
 function show(next, title = '', description = '', button = '') {
   mode = next;
   byId('overlay').hidden = ['play', 'serve'].includes(next);
@@ -34,12 +44,14 @@ function show(next, title = '', description = '', button = '') {
   byId('pause').firstChild.textContent = next === 'paused' ? 'Resume ' : 'Pause ';
 }
 
+/** Attach the ball to the paddle until launch and clear its old trail. */
 function dockBall() {
   ball.x = paddle.x;
   ball.y = paddle.y - radius - 2;
   trail = [];
 }
 
+/** Build the current garden and reset its clock and positions. */
 function fillGarden() {
   tiles = gardens[level].flatMap((row, r) => [...row].flatMap((cell, c) =>
     cell === '1' ? [{ x: 55 + c * 78, y: 53 + r * 43, w: 66, h: 32, color: colors[r], state: 'leaf' }] : []));
@@ -58,12 +70,14 @@ function reset() {
 }
 
 function launch() {
+  // Release button focus so Space can launch a replacement ball later.
   if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
   ball.vx = (level % 2 ? -1 : 1) * 155;
   ball.vy = -315 - level * 22;
   show('play');
 }
 
+/** Pause play or serving, then resume whichever mode was active. */
 function togglePause() {
   if (mode === 'paused') show(previousMode);
   else if (mode === 'play' || mode === 'serve') {
@@ -72,6 +86,7 @@ function togglePause() {
   }
 }
 
+/** Route Space and the overlay button to the action for the current mode. */
 function act() {
   if (mode === 'paused') togglePause();
   else if (mode === 'intro' || mode === 'serve') launch();
@@ -93,6 +108,8 @@ function move(x) {
 byId('action').onclick = act;
 byId('pause').onclick = togglePause;
 byId('restart').onclick = reset;
+// Convert mouse, pen, or touch coordinates from the displayed board to
+// canvas pixels so the paddle tracks the pointer at any screen size.
 canvas.addEventListener('pointermove', event => {
   if (!['play', 'serve', 'intro'].includes(mode)) return;
   const box = canvas.getBoundingClientRect();
@@ -109,6 +126,7 @@ window.addEventListener('keydown', event => {
     event.preventDefault();
     keys.add(event.code);
   }
+  // Focused buttons already respond to Space through native activation.
   if (event.code === 'Space' && !(event.target instanceof HTMLButtonElement)) {
     event.preventDefault();
     if (!event.repeat) act();
@@ -121,6 +139,11 @@ window.addEventListener('blur', () => {
   if (mode === 'play') togglePause();
 });
 
+/**
+ * Expose roots for 10 points, or clear exposed roots permanently for 35.
+ * A newly exposed root can regrow after 13 seconds of garden time.
+ * Clearing the last tile opens the next garden or the final score.
+ */
 function hit(tile) {
   const clearing = tile.state === 'root';
   tile.state = clearing ? 'clear' : 'root';
@@ -141,12 +164,17 @@ function hit(tile) {
   }
 }
 
+/**
+ * Advance physics by dt seconds. Resolve the walls and paddle before tiles,
+ * then check for a missed ball at the bottom.
+ */
 function step(dt) {
   const direction = Number(keys.has('ArrowRight') || keys.has('KeyD')) - Number(keys.has('ArrowLeft') || keys.has('KeyA'));
   if (direction && ['play', 'serve'].includes(mode)) move(paddle.x + direction * 510 * dt);
   if (mode !== 'play' && mode !== 'serve') return;
   time += dt;
   for (const tile of tiles) {
+    // Wait until the ball leaves the tile bounds before growing the canopy.
     if (tile.state === 'root' && time >= tile.until &&
         (ball.x < tile.x - radius || ball.x > tile.x + tile.w + radius ||
          ball.y < tile.y - radius || ball.y > tile.y + tile.h + radius)) tile.state = 'leaf';
@@ -173,6 +201,8 @@ function step(dt) {
   }
   if (ball.vy > 0 && lastY + radius <= paddle.y && ball.y + radius >= paddle.y &&
       Math.abs(ball.x - paddle.x) <= paddle.width / 2 + radius) {
+    // Edges deflect the ball more sharply. Give center hits a slight
+    // horizontal component so the ball cannot loop straight up and down.
     const offset = Math.max(-1, Math.min(1, (ball.x - paddle.x) / (paddle.width / 2)));
     const angle = Math.abs(offset) < .08 ? (ball.vx < 0 ? -.08 : .08) : offset * 1.08;
     const speed = Math.min(545, Math.hypot(ball.vx, ball.vy) + 6);
@@ -183,6 +213,8 @@ function step(dt) {
   for (const tile of tiles) {
     if (tile.state === 'clear' || ball.x <= tile.x - radius || ball.x >= tile.x + tile.w + radius ||
         ball.y <= tile.y - radius || ball.y >= tile.y + tile.h + radius) continue;
+    // Infer the entry face from the previous position. Undo movement on that
+    // axis to separate the ball from the tile before the next step.
     if (lastY <= tile.y - radius || lastY >= tile.y + tile.h + radius) {
       ball.y = lastY;
       ball.vy *= -1;
@@ -217,6 +249,7 @@ function shape(x, y, w, h, r, fill, outline) {
   }
 }
 
+/** Draw the root or leaf icon around its center using canvas paths. */
 function sprig(x, y, rooted, color) {
   ctx.save();
   ctx.translate(x, y);
@@ -243,6 +276,7 @@ function sprig(x, y, rooted, color) {
   ctx.restore();
 }
 
+// Draw the static gradient and dot grid once, then copy them into each frame.
 const backdrop = document.createElement('canvas');
 backdrop.width = width;
 backdrop.height = height;
@@ -257,6 +291,7 @@ for (let y = 24; y < height; y += 16) {
   for (let x = 24; x < width; x += 16) bg.fillRect(x, y, 1.2, 1.2);
 }
 
+/** Paint the board, including regrowth bars, particles, and the ball trail. */
 function draw() {
   ctx.drawImage(backdrop, 0, 0);
   shape(15.5, 15.5, 769, 509, 10, null, '#73977370');
@@ -304,6 +339,8 @@ function draw() {
 
 let last = 0;
 let accumulation = 0;
+// Repaint at the browser's cadence and run physics in 1/240-second steps.
+// Cap elapsed time after a stall to keep the game from jumping ahead.
 function frame(now) {
   accumulation += Math.min(.04, (now - (last || now)) / 1000);
   last = now;

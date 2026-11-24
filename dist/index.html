@@ -13,6 +13,7 @@
   <div class="layout">
     <section class="game" aria-label="Brick Garden game">
       <div class="board">
+        <!-- Canvas draws the board. Native buttons handle overlay actions. -->
         <canvas id="field" width="800" height="540" aria-label="Game board"></canvas>
         <div id="overlay">
           <div id="message">
@@ -24,6 +25,7 @@
       </div>
       <div class="board-footer"><span> <b>◀ ▶</b> Move paddle</span><span><b>SPACE</b> Launch ball</span></div>
     </section>
+    <!-- game.js updates the scoreboard by ID as game state changes. -->
     <aside>
       <section class="panel stats" aria-label="Game statistics">
         <div class="score"><span class="label">SCORE</span><strong id="score">0000</strong></div>
@@ -40,5 +42,6 @@
   </div>
   <footer><span>✳</span> Clear every root to reach the next garden.</footer>
 </main>
+<!-- Load after the controls so game.js can bind to them immediately. -->
 <script src="game.js"></script>
 </html>
