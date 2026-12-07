@@ -8,7 +8,7 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 
 | Action | Input |
 | --- | --- |
-| Move the paddle | Left and right arrow keys, A and D, or touch |
+| Move the paddle | Tap the left and right arrow keys or A and D for small adjustments. Hold to accelerate. Touch controls move the paddle directly. |
 | Get ready | Play game or Space |
 | Aim a waiting ball | Q and E, or the aim buttons. A dotted guide shows the launch direction. |
 | Launch a waiting ball | Space or tap the board |
@@ -28,7 +28,7 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 
 `reset()` starts the selected stage with six reserve balls in Standard mode. `fillStage()` turns the current layout into tiles and docks the ball. `act()` routes the player's primary action according to the current mode, such as launching, resuming, or advancing in Campaign.
 
-`frame()` uses the browser's animation callback to schedule drawing. An accumulator feeds `step()` fixed intervals of 1/240 second, keeping collision distances consistent across refresh rates. Each step updates the paddle, stage clock, pickups, particles, and balls. `draw()` paints the latest state using a 1280 × 800 coordinate space. Touch input is scaled to match the displayed board. Keyboard controls move the paddle at 850 canvas pixels per second by default.
+`frame()` uses the browser's animation callback to schedule drawing. An accumulator feeds `step()` fixed intervals of 1/240 second, keeping collision distances consistent across refresh rates. Each step updates the paddle, stage clock, pickups, particles, and balls. `draw()` paints the latest state using a 1280 × 800 coordinate space. Touch input is scaled to match the displayed board. Keyboard movement ramps up over 240 milliseconds to a default top speed of 850 canvas pixels per second, and stops on release.
 
 ## Bricks and walls
 

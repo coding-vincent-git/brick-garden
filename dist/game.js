@@ -44,54 +44,55 @@ const circle = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) 
 const stages = [
   {
     name: 'Estuary',
-    contains: (x, y) => y < .88 - .14 * x * x && Math.abs(x - .22 * Math.sin(y * 4)) > .075 + y * .1,
-    walls: [[[0, 10], [7, 19], [19, 26], [26, 26]], [[43, 28], [57, 25], [69, 18]]],
+    columns: 66,
+    contains: (x, y) => y < .89 - .11 * x * x && Math.abs(x - .22 * Math.sin(y * 4)) > .075 + y * .1,
+    walls: [[[-3, 7], [-3, 15], [1, 19]], [[75, 7], [75, 14], [71, 18]]],
   },
   {
     name: 'Drift Islands',
     contains: (x, y) => circle(x, y, -.48, .43, .53, .46) || circle(x, y, .51, .52, .48, .44),
-    walls: [[[2, 18], [10, 25], [25, 28]], [[46, 6], [57, 8], [68, 16], [70, 23]]],
+    walls: [[[1, 9], [3, 17], [10, 22]], [[53, 5], [64, 8], [72, 15]]],
   },
   {
     name: 'Ridgefall',
     contains: (x, y) => y > .08 + .18 * x && y < .68 + .28 * x + .08 * Math.cos(x * 7),
-    walls: [[[5, 12], [15, 14], [23, 20], [32, 21]], [[49, 27], [62, 29], [72, 25]]],
+    walls: [[[2, 8], [10, 11], [19, 16]], [[59, 21], [67, 20], [73, 15]]],
   },
   {
     name: 'Tidal Pools',
     contains: (x, y) => y < .92 - .16 * x * x &&
       !circle(x, y, -.55, .46, .2, .23) && !circle(x, y, .09, .27, .24, .19) &&
       !circle(x, y, .53, .57, .18, .23),
-    walls: [[[9, 8], [14, 14], [22, 18], [31, 18]], [[45, 12], [50, 18], [58, 21], [65, 20]]],
+    walls: [[[9, 7], [12, 12], [19, 14]], [[52, 10], [57, 16], [66, 18]]],
   },
   {
     name: 'Crescent Reach',
     contains: (x, y) => circle(x, y, 0, .38, 1.05, .58) && !circle(x, y, .28, .62, .67, .36),
-    walls: [[[5, 19], [13, 24], [27, 26], [39, 23]], [[55, 5], [64, 8], [70, 15]]],
+    walls: [[[3, 12], [7, 18], [17, 20]], [[57, 5], [65, 8], [71, 14]]],
   },
   {
     name: 'Three Inlets',
     contains: (x, y) => y < .93 - .12 * x * x && [ -.62, -.05, .55 ].every((mouth, i) =>
       y < .27 + i * .13 || Math.abs(x - mouth - .15 * Math.sin(y * 5 + i)) > .06 + y * .035),
-    walls: [[[12, 11], [15, 17], [23, 23]], [[32, 17], [39, 21], [43, 27]], [[55, 24], [62, 23], [70, 17]]],
+    walls: [[[8, 9], [13, 15], [20, 18]], [[35, 6], [40, 10], [44, 15]], [[59, 20], [66, 18], [71, 13]]],
   },
   {
     name: 'Atoll',
     contains: (x, y) => circle(x, y, 0, .48, 1.04, .55) && !circle(x, y, -.13, .43, .44, .24) &&
       !(y > .64 && Math.abs(x + .44 + y * .13) < .08),
-    walls: [[[21, 9], [26, 6], [42, 6], [51, 10]], [[8, 22], [16, 28], [27, 30]], [[47, 30], [59, 27], [67, 21]]],
+    walls: [[[21, 8], [28, 5], [40, 5], [49, 8]], [[3, 17], [8, 22], [17, 24]], [[58, 23], [66, 20], [71, 15]]],
   },
   {
     name: 'Soft Arch',
     contains: (x, y) => y > .04 + .18 * x * x && y < .92 - .1 * x * x &&
       (y < .37 + .65 * x * x || Math.abs(x) > .64),
-    walls: [[[7, 18], [11, 24], [21, 28]], [[24, 15], [32, 10], [43, 10], [53, 16]], [[56, 28], [67, 25], [70, 19]]],
+    walls: [[[5, 12], [8, 18], [15, 22]], [[28, 10], [35, 7], [43, 7], [50, 11]], [[61, 23], [68, 20], [72, 15]]],
   },
   {
     name: 'Braided Channel',
     contains: (x, y) => y < .94 - .13 * x * x && Math.abs(x - .27 * Math.sin(y * 8)) > .11 &&
       !(x < -.47 && y > .55 && y < .62 + Math.abs(x) * .09),
-    walls: [[[21, 2], [28, 8], [42, 11]], [[43, 13], [33, 19], [28, 25]], [[43, 27], [55, 26], [69, 22]]],
+    walls: [[[18, 4], [25, 8], [37, 10]], [[29, 13], [23, 18], [20, 22]], [[51, 22], [61, 20], [69, 16]]],
   },
   {
     name: 'Delta Basin',
@@ -99,7 +100,7 @@ const stages = [
       (y < .32 || Math.abs(x - (y - .45) * .59) > .07) &&
       (y < .46 || Math.abs(x + y * .84 - .29) > .07) &&
       !circle(x, y, .63, .34, .18, .16),
-    walls: [[[1, 9], [8, 17], [14, 25], [25, 31]], [[33, 12], [38, 16], [44, 23]], [[49, 31], [59, 29], [67, 23], [73, 14]]],
+    walls: [[[0, 8], [6, 15], [12, 21], [19, 24]], [[34, 8], [39, 12], [43, 17]], [[56, 24], [64, 21], [73, 13]]],
   },
 ];
 const stageTimes = byId('stage-time-list');
@@ -114,6 +115,10 @@ stages.forEach(({ name }, index) => {
 });
 settings.stage.value = '0';
 const keys = new Set();
+const movementKeys = new Set(['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD']);
+const keyboardMove = { direction: 0, held: 0, startedAt: 0 };
+const accelerationTime = .24;
+const tapSpeedRatio = .22;
 // Modes: intro, serve, play, paused, next, lost, won.
 // The stage clock runs during play and while serving. Overlays freeze it.
 let tiles, wallBlocks, level, score, lives, mode, previousMode, time, particles, balls;
@@ -281,6 +286,7 @@ function hud() {
 function show(next, title = '', description = '', button = '') {
   if (next === 'serve' && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
   mode = next;
+  if (next !== 'play' && next !== 'serve') clearKeyboardMovement();
   aimControls.hidden = next !== 'serve';
   for (const control of Object.values(settings)) control.disabled = next !== 'intro';
   byId('overlay').hidden = ['play', 'serve'].includes(next);
@@ -358,15 +364,16 @@ function findStarterBrick() {
 /** Build the stage's brick grid and destructible walls. */
 function fillStage() {
   const stage = stages[level];
+  const columns = stage.columns ?? brickColumns;
   const rowCount = runOptions.dense ? 26 : 23;
-  const left = (width - brickColumns * brickSize) / 2;
+  const left = (width - columns * brickSize) / 2;
   const top = 54;
   const wallClearance = radius + 4;
   wallBlocks = buildWalls(stage.walls);
   tiles = [];
   for (let row = 0; row < rowCount; row++) {
-    for (let column = 0; column < brickColumns; column++) {
-      const u = 2 * (column + .5) / brickColumns - 1;
+    for (let column = 0; column < columns; column++) {
+      const u = 2 * (column + .5) / columns - 1;
       const v = (row + .5) / rowCount;
       if (!stage.contains(u, v)) continue;
       const x = left + column * brickSize;
@@ -381,7 +388,7 @@ function fillStage() {
     }
   }
   // Place split bricks at the lower edge along several lanes across the field.
-  for (let column = 3; column < brickColumns; column += 5) {
+  for (let column = 3; column < columns; column += 5) {
     const x = left + column * brickSize;
     const tile = tiles.findLast(brick => brick.x === x);
     if (tile) tile.split = true;
@@ -506,6 +513,38 @@ function moveFromTouch(event) {
   move((event.clientX - box.left) * width / box.width);
 }
 
+function clearKeyboardMovement() {
+  keys.clear();
+  keyboardMove.direction = 0;
+  keyboardMove.held = 0;
+}
+
+/** Integrate the acceleration curve so movement follows the key hold time. */
+function moveByKeyboard(dt) {
+  if (!keyboardMove.direction || dt <= 0) return;
+  const previous = keyboardMove.held;
+  const next = previous + dt;
+  const rampDistance = held => {
+    const ramp = Math.min(held, accelerationTime);
+    return tapSpeedRatio * ramp + (1 - tapSpeedRatio) * ramp ** 2 / (2 * accelerationTime) +
+      Math.max(0, held - accelerationTime);
+  };
+  move(paddle.x + keyboardMove.direction * runOptions.paddleSpeed * (rampDistance(next) - rampDistance(previous)));
+  keyboardMove.held = next;
+}
+
+function updateKeyboardDirection(timestamp) {
+  const next = Number(keys.has('ArrowRight') || keys.has('KeyD')) - Number(keys.has('ArrowLeft') || keys.has('KeyA'));
+  if (next === keyboardMove.direction) return;
+  // A quick tap can finish before the next physics step.
+  if (keyboardMove.held === 0 && keyboardMove.direction) {
+    moveByKeyboard(Math.max(0, Math.min(.02, (timestamp - keyboardMove.startedAt) / 1000)));
+  }
+  keyboardMove.direction = next;
+  keyboardMove.held = 0;
+  keyboardMove.startedAt = timestamp;
+}
+
 canvas.addEventListener('pointermove', event => {
   if (event.pointerType !== 'touch' || !event.isPrimary) return;
   if (mode === 'play' || mode === 'serve') moveFromTouch(event);
@@ -520,9 +559,11 @@ window.addEventListener('keydown', event => {
     event.preventDefault();
     adjustAim(event.code === 'KeyQ' ? -3 : 3);
   }
-  if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(event.code)) {
+  if (movementKeys.has(event.code) && (mode === 'play' || mode === 'serve') &&
+      !event.target.matches?.('input, select')) {
     event.preventDefault();
     keys.add(event.code);
+    updateKeyboardDirection(event.timeStamp);
   }
   // Focused buttons already respond to Space through native activation.
   if (event.code === 'Space' && !(event.target instanceof HTMLButtonElement)) {
@@ -531,9 +572,11 @@ window.addEventListener('keydown', event => {
   }
   if (!event.repeat && ['KeyP', 'Escape'].includes(event.code)) togglePause();
 });
-window.addEventListener('keyup', event => keys.delete(event.code));
+window.addEventListener('keyup', event => {
+  if (keys.delete(event.code)) updateKeyboardDirection(event.timeStamp);
+});
 window.addEventListener('blur', () => {
-  keys.clear();
+  clearKeyboardMovement();
   if (mode === 'play') togglePause();
 });
 
@@ -624,9 +667,8 @@ function updatePickups(dt) {
  */
 function step(dt) {
   const previousPaddleX = paddle.x;
-  const direction = Number(keys.has('ArrowRight') || keys.has('KeyD')) - Number(keys.has('ArrowLeft') || keys.has('KeyA'));
-  if (direction && ['play', 'serve'].includes(mode)) move(paddle.x + direction * runOptions.paddleSpeed * dt);
   if (mode !== 'play' && mode !== 'serve') return;
+  moveByKeyboard(dt);
   if (mode === 'play') {
     elapsed += dt;
     updateClock();
