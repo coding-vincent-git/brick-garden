@@ -1,6 +1,6 @@
 # Void Breaker
 
-Void Breaker is a browser arcade game with 15 freely selectable stages. Pick Original or Classic above the stage menu. Classic contains the five player-authored layouts. Campaign plays the ten Original stages in order. Bricks take one hit, gate sections can be broken, and steel walls stay solid.
+Void Breaker is a browser arcade game with 15 freely selectable stages. Pick Original or Classic above the stage menu. Classic contains the five player-authored layouts. Each category offers a campaign that plays its own stages in order, with separate best times for the ten-stage Original and five-stage Classic campaigns. Bricks take one hit, gate sections can be broken, and steel walls stay solid.
 
 ## Run locally
 

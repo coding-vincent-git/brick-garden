@@ -102,6 +102,29 @@ const results = runInContext(source + `
 console.table(results);
 
 if (args.includes('--verify')) {
+  const campaignRuns = runInContext(`
+    Object.entries(campaigns).map(([key, course]) => {
+      populateStageChoices(key === 'classic-campaign');
+      settings.stage.value = key;
+      reset();
+      const first = level;
+      const firstRecord = recordKey;
+      const listed = stages.filter((_, i) => !byId('split-' + i).hidden).length;
+      while (level < course.last) {
+        elapsed += 10;
+        finishStage();
+        if (mode !== 'next') throw new Error('Campaign ended before its last stage');
+        act();
+        if (mode !== 'serve') throw new Error('The next stage must wait for a serve');
+      }
+      elapsed += 10;
+      finishStage();
+      return { first, last: level, mode, listed, firstRecord };
+    });
+  `, context);
+  assert.deepEqual(Array.from(campaignRuns, run => [run.first, run.last, run.mode, run.listed]),
+    [[0, 9, 'won', 10], [10, 14, 'won', 5]]);
+  assert.notEqual(campaignRuns[0].firstRecord, campaignRuns[1].firstRecord);
   const group = name => results.filter(row => row.group === name);
   const original = group('Original');
   const classic = group('Classic');

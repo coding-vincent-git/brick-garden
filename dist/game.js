@@ -191,6 +191,11 @@ for (const [index, layout] of playerLayouts.entries()) {
   stages.push({ ...layout, classic: true, reference: true, walls: [], recordId: index + 25 });
 }
 const classicStageCount = playerLayouts.length;
+// Each campaign owns an inclusive stage range and an independent record key.
+const campaigns = {
+  campaign: { first: 0, last: campaignStageCount - 1, label: 'Original' },
+  'classic-campaign': { first: campaignStageCount, last: stages.length - 1, label: 'Classic' },
+};
 const stageTimes = byId('stage-time-list');
 const groupButtons = [byId('group-original'), byId('group-classic')];
 let classicGroup = false;
@@ -198,12 +203,12 @@ let classicGroup = false;
 function populateStageChoices(classic) {
   classicGroup = classic;
   settings.stage.replaceChildren();
-  if (!classic) {
-    const option = document.createElement('option');
-    option.value = 'campaign';
-    option.textContent = 'Campaign · all 10 stages';
-    settings.stage.append(option);
-  }
+  const campaignKey = classic ? 'classic-campaign' : 'campaign';
+  const option = document.createElement('option');
+  option.value = campaignKey;
+  const count = classic ? classicStageCount : campaignStageCount;
+  option.textContent = `Campaign · all ${count} stages`;
+  settings.stage.append(option);
   stages.forEach(({ name }, index) => {
     if ((index >= campaignStageCount) !== classic) return;
     const option = document.createElement('option');
@@ -337,7 +342,7 @@ function stageRecordNumber(index) {
 }
 
 function loadBestTime() {
-  const recordStage = runOptions.stage === 'campaign' ? 'campaign' : (stages[level].recordId ?? level);
+  const recordStage = runOptions.campaign ? runOptions.stage : (stages[level].recordId ?? level);
   // Keep times on the revised course separate from the previous layout.
   recordKey = `void-breaker:best:classic-chains:${recordStage}:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
   bestTime = readRecord(recordKey);
@@ -356,7 +361,7 @@ function finishStage() {
   const label = stages[level].name;
   const split = `${label} · ${formatTime(seconds)} · ${faster ? 'New best' : 'vs. best'}${difference}`;
   byId(`split-${level}`).textContent = `${label}\n${formatTime(seconds)} · ${faster ? 'New best' : 'vs. best'}${difference}`;
-  if (runOptions.stage !== 'campaign' || level === campaignStageCount - 1) finishRun(split);
+  if (!runOptions.campaign || level === runOptions.campaign.last) finishRun(split);
   else show('next', 'Stage cleared!', split, 'Next stage');
 }
 
@@ -368,8 +373,8 @@ function finishRun(split) {
     bestDisplay.textContent = formatTime(bestTime);
   }
   const result = newBest ? 'New best' : 'Time';
-  const campaign = runOptions.stage === 'campaign';
-  const title = campaign ? 'All stages cleared!' : `${stages[level].name} cleared!`;
+  const campaign = runOptions.campaign;
+  const title = campaign ? `${campaign.label} campaign cleared!` : `${stages[level].name} cleared!`;
   const summary = campaign ? `${result} · ${formatTime(elapsed)} · Score ${score}\n${split}` : `${split}\nScore ${score}`;
   show('won', title, summary, 'Play again');
 }
@@ -693,13 +698,15 @@ function addChannelWalls(route) {
 
 function reset() {
   const selection = settings.stage.value || '0';
+  const campaign = campaigns[selection];
   runOptions = {
     stage: selection,
+    campaign,
     dense: settings.layout.value === 'dense',
     relaxed: settings.difficulty.value === 'relaxed',
     paddleSpeed: Number(settings.paddleSpeed.value) || 850,
   };
-  level = selection === 'campaign' ? 0 : Number(selection);
+  level = campaign?.first ?? Number(selection);
   score = 0;
   lives = runOptions.relaxed ? 7 : 6;
   elapsed = 0;
@@ -708,11 +715,12 @@ function reset() {
   for (let i = 0; i < stages.length; i++) {
     const best = readRecord(`${recordKey}:stage:${stageRecordNumber(i)}`);
     const item = byId(`split-${i}`);
-    item.hidden = selection === 'campaign' ? i >= campaignStageCount : i !== level;
-    item.textContent = `${i + 1}. ${stages[i].name}\n${best === undefined ? '—' : `Best · ${formatTime(best)}`}`;
+    item.hidden = campaign ? i < campaign.first || i > campaign.last : i !== level;
+    const stageNumber = stages[i].classic ? i - campaignStageCount + 1 : i + 1;
+    item.textContent = `${stageNumber}. ${stages[i].name}\n${best === undefined ? '—' : `Best · ${formatTime(best)}`}`;
   }
   fillStage();
-  show('intro', selection === 'campaign' ? 'All 10 stages' : stages[level].name,
+  show('intro', campaign ? `${campaign.label} campaign` : stages[level].name,
     wallBlocks.some(wall => wall.starter) ? 'Serve toward the gold gate to open a path and release three balls.' :
       'Clear the bricks. Break gates to open shortcuts.', 'Play game');
 }
