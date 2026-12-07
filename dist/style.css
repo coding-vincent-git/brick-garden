@@ -100,7 +100,12 @@ footer { color: #acbed1; margin-top: 18px; font-size: .9rem; }
 footer span { color: #87a3bf; margin-right: 6px; }
 /* Give the board more room at the annotated desktop width without scaling its input surface. */
 @media (max-width: 1370px) {
-  .layout { width: min(100%, 89vw, 1052px); margin-inline: auto; grid-template-columns: minmax(0, 1fr); }
+  .layout {
+    /* Scale down the reviewed desktop width while retaining the existing phone width. */
+    width: min(100%, 1052px, max(78.13vw, min(89vw, calc(57vw + 199px))));
+    margin-inline: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
   aside { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
   #restart { grid-column: 1 / -1; }
 }
