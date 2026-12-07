@@ -142,6 +142,48 @@ classicProfiles.forEach(([name, contains], index) => {
       [outside - side * (3 + index % 3), 16 + index % 4]]],
   });
 });
+// Player-authored reference layouts, transcribed from the supplied screenshots.
+// For the seven columns, repeat the unobscured pattern behind the overlay.
+const playerLayouts = [
+  {
+    name: 'Pink Workshop', columns: 50, rows: 50, rank: 4, serveColumn: 13.5,
+    cell(column, row) {
+      if (column === 0 || column === 49) return 'steel';
+      if (row === 49) return column >= 12 && column <= 15 ? null : 'gate';
+      if (row === 45 && column >= 10 && column <= 44) return 'gate';
+      if (row > 45 && column >= 10 && column <= 44) {
+        return column === 10 || column === 44 ? 'gate' : null;
+      }
+      if (row >= 17 && column >= 17 && column <= 27) {
+        if (row === 17 || column === 17) return 'gate';
+        if (column === 27) return row >= 39 ? 'blueGate' : 'gate';
+        return row >= 23 && (column === 21 || column === 22) ? 'gate' : null;
+      }
+      return 'pink';
+    },
+  },
+  {
+    name: 'Green Switchback', columns: 91, rows: 62, rank: 5,
+    cell(column, row) {
+      const x = 4 + (column + .5) * 2.9;
+      const y = 38 + (row + .5) * 2.9;
+      if ((x >= 213 && x < 234 && (y < 66 || y >= 190)) ||
+          (x >= 39 && x < 234 && ((y >= 66 && y < 87) || (y >= 171 && y < 191))) ||
+          (x >= 39 && x < 59 && y >= 87 && y < 171)) return null;
+      return 'green';
+    },
+  },
+  {
+    name: 'Seven Striped Columns', columns: 87, rows: 90, rank: 4,
+    cell(column, row) {
+      if (column % 13 >= 9) return null;
+      if ((row >= 27 && row < 31) || (row >= 58 && row < 63)) return 'gate';
+      return row >= 31 && row < 58 ? 'orange' : 'green';
+    },
+  },
+];
+for (const layout of playerLayouts) stages.push({ ...layout, classic: true, reference: true, walls: [] });
+const classicStageCount = stages.length - campaignStageCount;
 const stageTimes = byId('stage-time-list');
 const stageGroups = ['Original', 'Classic'].map(label => {
   const group = document.createElement('optgroup');
@@ -331,7 +373,7 @@ function playBrickSound() {
 function hud() {
   byId('score').textContent = String(score).padStart(4, '0');
   byId('level').textContent = stages[level].classic
-    ? `Classic ${level - campaignStageCount + 1} / 15`
+    ? `Classic ${level - campaignStageCount + 1} / ${classicStageCount}`
     : `${level + 1} / ${campaignStageCount}`;
   byId('remaining-bricks').textContent = remainingBricks;
   byId('lives').textContent = lives;
@@ -435,8 +477,9 @@ function findStarterBrick(canChain = () => true) {
 function fillStage() {
   const stage = stages[level];
   const columns = stage.columns ?? brickColumns;
-  const rowCount = runOptions.dense ? 26 : 23;
-  const left = (width - columns * brickSize) / 2;
+  const rowCount = stage.rows ?? (runOptions.dense ? 26 : 23);
+  const cellSize = stage.reference ? Math.min(1120 / columns, 580 / rowCount) : brickSize;
+  const left = (width - columns * cellSize) / 2;
   const wallClearance = radius + 4;
   sideRoute = makeSideRoute(stage.sideRoute, left, columns);
   routePreviewShown = false;
@@ -446,7 +489,8 @@ function fillStage() {
   const rightShoulder = level === 0 ? 77 : 75 - level % 3;
   const shell = [[leftShoulder, 13], [leftShoulder, 7], [leftShoulder + 6, 3],
     [rightShoulder - 6, 3], [rightShoulder, 7], [rightShoulder, 13]];
-  wallBlocks = buildWalls([...stage.walls, shell]).filter(wall => !sideRoute || !blocksSideRoute(wall, sideRoute));
+  wallBlocks = stage.reference ? [] :
+    buildWalls([...stage.walls, shell]).filter(wall => !sideRoute || !blocksSideRoute(wall, sideRoute));
   if (sideRoute) addChannelWalls(sideRoute);
   const grid = Array.from({ length: rowCount }, () => Array(columns));
   tiles = [];
@@ -454,18 +498,26 @@ function fillStage() {
     for (let column = 0; column < columns; column++) {
       const u = 2 * (column + .5) / columns - 1;
       const v = (row + .5) / rowCount;
-      const x = left + column * brickSize;
-      const y = brickTop + row * brickSize;
+      const x = left + column * cellSize;
+      const y = brickTop + row * cellSize;
+      const cell = stage.reference ? stage.cell(column, row) : null;
+      if (stage.reference && !cell) continue;
+      if (cell === 'steel' || cell === 'gate' || cell === 'blueGate') {
+        wallBlocks.push({ x, y, w: cellSize, h: cellSize, hp: 2, maxHp: 2,
+          breakable: cell !== 'steel', referenceColor: cell === 'blueGate' ? '#3595ba' : '#787876' });
+        continue;
+      }
       if (sideRoute && (sideRoute.sign > 0 ? x < sideRoute.edge - .01 : x + brickSize > sideRoute.edge + .01)) continue;
       const rearTarget = sideRoute && row < 2 &&
         Math.abs(x + brickSize / 2 - sideRoute.edge) < 3 * brickSize;
-      if (!rearTarget && !stage.contains(u, v)) continue;
-      if (wallBlocks.some(wall => x - wallClearance < wall.x + wall.w &&
+      if (!stage.reference && !rearTarget && !stage.contains(u, v)) continue;
+      if (!stage.reference && wallBlocks.some(wall => x - wallClearance < wall.x + wall.w &&
           x + brickSize + wallClearance > wall.x && y - wallClearance < wall.y + wall.h &&
           y + brickSize + wallClearance > wall.y)) continue;
       const tile = {
-        x, y, row, column, w: brickSize, h: brickSize, cleared: false,
-        color: brickBands[(Math.floor((row + 2 * Math.sin(u * 4)) / 3) + level + brickBands.length) % brickBands.length],
+        x, y, row, column, w: cellSize, h: cellSize, cleared: false,
+        color: stage.reference ? { pink: '#e92768', green: '#41df31', orange: '#eaa32c' }[cell] :
+          brickBands[(Math.floor((row + 2 * Math.sin(u * 4)) / 3) + level + brickBands.length) % brickBands.length],
       };
       // Reward a clean rear entry with a split brick on the first row.
       if (rearTarget && row === 0 && Math.abs(x + brickSize / 2 - sideRoute.edge) < brickSize) {
@@ -477,8 +529,7 @@ function fillStage() {
   }
   // Place split bricks at the lower edge along several lanes across the field.
   for (let column = 3; column < columns; column += 5) {
-    const x = left + column * brickSize;
-    const tile = tiles.findLast(brick => brick.x === x);
+    const tile = grid.findLast(line => line[column])?.[column];
     if (tile) tile.split = true;
   }
   // Stagger split bricks across the interior instead of lining them up at the edge.
@@ -523,7 +574,7 @@ function fillStage() {
   stageStart = elapsed;
   lastCleanupProgress = elapsed;
   remainingBricks = tiles.length;
-  aimAngle = starter ? 0 : level % 2 ? -26 : 26;
+  aimAngle = starter || stage.serveColumn !== undefined ? 0 : level % 2 ? -26 : 26;
   particles = [];
   pickups = [];
   spawnedBalls = [];
@@ -531,7 +582,8 @@ function fillStage() {
   wideUntil = noticeUntil = 0;
   pickupNotice = '';
   paddle.width = paddleWidth;
-  paddle.x = starter ? starter.x + starter.w / 2 : width / 2;
+  paddle.x = starter ? starter.x + starter.w / 2 :
+    stage.serveColumn === undefined ? width / 2 : left + stage.serveColumn * cellSize;
   dockBall();
   hud();
   updatePowerStatus();
@@ -1096,11 +1148,11 @@ function drawBlock(block, color) {
 }
 
 function drawWall(block) {
-  const color = block.breakable
+  const color = !preferences.contrast && block.referenceColor ? block.referenceColor : block.breakable
     ? (preferences.contrast ? '#ffd39d' : breakableWallColor)
     : (preferences.contrast ? '#cbd9e8' : wallColor);
   drawBlock(block, color);
-  if (!block.breakable) return;
+  if (!block.breakable || block.w < wallSize) return;
   const { x, y } = block;
   if (preferences.contrast || block.hp < block.maxHp) {
     ctx.strokeStyle = preferences.contrast ? '#152132' : '#344454';
@@ -1166,7 +1218,7 @@ function draw() {
   if (rescueReady) shape(16, height - 18, width - 32, 4, 2, rescueColor);
   for (const tile of tiles) {
     if (tile.cleared) continue;
-    drawBlock(tile, tile.power ? powerBrickColor : tile.color);
+    drawBlock(tile, tile.power && !stages[level].reference ? powerBrickColor : tile.color);
     if (remainingBricks <= 8 || preferences.contrast) {
       ctx.strokeStyle = remainingBricks <= 8 ? '#f2d594' : '#aac9e8';
       ctx.strokeRect(tile.x + 1.5, tile.y + 1.5, tile.w - 3, tile.h - 3);

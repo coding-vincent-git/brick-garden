@@ -1,6 +1,6 @@
 # Void Breaker
 
-Void Breaker is a browser arcade game with 25 freely selectable stages. Choose from ten Original stages and fifteen original Classic stages, or play the ten Original stages in order in Campaign. Each brick takes one hit. Amber wall squares take two or three hits depending on difficulty. Blue-gray steel walls are solid.
+Void Breaker is a browser arcade game with 28 freely selectable stages. Choose from ten Original stages and eighteen Classic stages, including three transcribed player layouts, or play the ten Original stages in order in Campaign. Each brick takes one hit. Amber wall squares take two or three hits depending on difficulty. Blue-gray steel walls are solid.
 
 ## Run locally
 
