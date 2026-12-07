@@ -10,6 +10,10 @@
     <div class="brand"><span class="emblem" aria-hidden="true">▦</span><div><h1>Void Breaker</h1></div></div>
     <div class="header-controls">
       <div class="stage-picker">
+        <div class="stage-groups" role="group" aria-label="Stage category">
+          <button id="group-original" type="button" aria-pressed="true">Original</button>
+          <button id="group-classic" type="button" aria-pressed="false">Classic</button>
+        </div>
         <label for="stage-choice">Stage</label>
         <select id="stage-choice" aria-describedby="stage-lock"><option value="campaign">Campaign · all 10 stages</option></select>
         <small id="stage-lock" hidden>Restart to change stage</small>
@@ -59,11 +63,12 @@
       <details class="panel disclosure">
         <summary>Game settings</summary>
         <div class="disclosure-content options">
-        <label for="layout-choice">Brick layout</label>
+        <label id="density-label" for="layout-choice">Brick density</label>
         <select id="layout-choice">
-          <option value="classic">Classic</option>
+          <option value="classic">Standard</option>
           <option value="dense">Dense</option>
         </select>
+        <p id="fixed-layout" hidden>This stage uses the fixed layout from its reference.</p>
         <label for="difficulty-choice">Difficulty</label>
         <select id="difficulty-choice">
           <option value="standard">Standard</option>

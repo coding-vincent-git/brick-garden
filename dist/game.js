@@ -110,38 +110,6 @@ const stages = [
   },
 ];
 const campaignStageCount = stages.length;
-// These profiles are original. Small openings lead into broad, connected banks.
-const classicProfiles = [
-  ['First Break', (x, y) => y < .9 && (y < .42 || Math.abs(x) > .075)],
-  ['Twin Shelves', (x, y) => y < .94 && (Math.abs(x) > .09 || (y > .26 && y < .48))],
-  ['Open Crown', (x, y) => y < .91 && (y < .58 || Math.abs(x - .08) > .18)],
-  ['Three Bays', (x, y) => y < .94 && (y < .55 || Math.abs(Math.abs(x) - .34) > .06)],
-  ['Low Bridge', (x, y) => y < .94 && !(y > .55 && y < .65 && Math.abs(x) < .78)],
-  ['Crosscurrent', (x, y) => y < .94 && (y < .32 || Math.abs(x + .25 * y) > .075)],
-  ['High Terrace', (x, y) => y < .96 - Math.abs(x) * .17 && (y < .48 || Math.abs(x) > .11)],
-  ['Offset Gate', (x, y) => y < .95 && (y < .34 || Math.abs(x - .36) > .08)],
-  ['Double Bend', (x, y) => y < .93 && (y < .3 || Math.abs(x - .27 * Math.sin(y * 6)) > .075)],
-  ['Tiered Banks', (x, y) => y < .92 && !(y > .55 && Math.abs(x) < .23) &&
-    !(y > .34 && y < .43 && Math.abs(x) > .58)],
-  ['Wide Fork', (x, y) => y < .97 && (y < .42 || Math.abs(Math.abs(x) - y * .47) > .07)],
-  ['High Crossing', (x, y) => y < .94 && (y < .34 || Math.abs(x + .38) > .06) &&
-    (y < .56 || Math.abs(x - .4) > .065)],
-  ['Side Passage', (x, y) => y < .95 && (y < .25 || Math.abs(x - .65 + .19 * y) > .07)],
-  ['Cascading Steps', (x, y) => y < 1 - .11 * Math.floor((x + 1) * 2) &&
-    (y < .45 || Math.abs(x + .12) > .07)],
-  ['Open Citadel', (x, y) => y < .96 && (y < .35 || Math.abs(x) > .08) &&
-    !(y > .54 && y < .65 && Math.abs(x) > .46)],
-];
-classicProfiles.forEach(([name, contains], index) => {
-  const side = index % 2 === 0 ? -1 : 1;
-  const outside = side < 0 ? -1 : 77;
-  stages.push({
-    name, contains, columns: 62, classic: true,
-    rank: Math.round(index * 9 / 14),
-    walls: [[[outside, 5], [outside + side, 10 + index % 5],
-      [outside - side * (3 + index % 3), 16 + index % 4]]],
-  });
-});
 // Player-authored reference layouts, transcribed from the supplied screenshots.
 // For the seven columns, repeat the unobscured pattern behind the overlay.
 const playerLayouts = [
@@ -181,27 +149,86 @@ const playerLayouts = [
       return row >= 31 && row < 58 ? 'orange' : 'green';
     },
   },
+  {
+    name: 'Five Green Shelves', columns: 161, rows: 55, rank: 4,
+    cell(column, row) {
+      const x = 18 + (column + .5) * 3.5;
+      const y = 21 + (row + .5) * 3.5;
+      const inBank = (x >= 38 && x < 230) || (x >= 248 && x < 349) || (x >= 367 && x < 559);
+      if ((y < 25 && x >= 24 && x < 573) ||
+          (y < 210 && ((x >= 24 && x < 28) || (x >= 570 && x < 574)))) return 'steel';
+      if (y >= 209 && y < 214 && ((x < 230) || (x >= 248 && x < 349) || x >= 367)) return 'gate';
+      return y >= 35 && y < 200 && (y - 35) % 35 < 24.5 && inBank ? 'green' : null;
+    },
+  },
+  {
+    name: 'Scarlet T-Corridor', columns: 100, rows: 100, rank: 5, serveColumn: 15,
+    cell(column, row) {
+      const x = 10 + (column + .5) * 3.93;
+      const y = 20 + (row + .5) * 3.93;
+      if (row < 2 || column < 2 || column >= 98) return 'steel';
+      if (row >= 98) return x >= 55 && x < 88 ? null : 'gate';
+      if (x >= 72 && x < 347 && y >= 137 && y < 185) {
+        if (x < 80 || x >= 340) return 'yellowGate';
+        if (y < 145 || (y >= 177 && (x < 205 || x >= 230))) return 'gate';
+        return null;
+      }
+      if (x >= 198 && x < 238 && y >= 185 && y < 342) {
+        if (x < 205 || x >= 230) return 'gate';
+        return null;
+      }
+      const stepTop = x < 230 ? 342 : 335;
+      const stepRight = x < 230 ? 230 : 301;
+      if (x >= 48 && x < stepRight && y >= stepTop) {
+        if (x < 56 || x >= 293 || y < stepTop + 8) return 'gate';
+        return null;
+      }
+      return 'scarlet';
+    },
+  },
 ];
-for (const layout of playerLayouts) stages.push({ ...layout, classic: true, reference: true, walls: [] });
-const classicStageCount = stages.length - campaignStageCount;
+for (const [index, layout] of playerLayouts.entries()) {
+  stages.push({ ...layout, classic: true, reference: true, walls: [], recordId: index + 25 });
+}
+const classicStageCount = playerLayouts.length;
 const stageTimes = byId('stage-time-list');
-const stageGroups = ['Original', 'Classic'].map(label => {
-  const group = document.createElement('optgroup');
-  group.label = label;
-  settings.stage.append(group);
-  return group;
-});
-stages.forEach(({ name }, index) => {
-  const option = document.createElement('option');
-  option.value = String(index);
-  const classic = index >= campaignStageCount;
-  option.textContent = `${classic ? index - campaignStageCount + 1 : index + 1}. ${name}`;
-  stageGroups[Number(classic)].append(option);
+const groupButtons = [byId('group-original'), byId('group-classic')];
+let classicGroup = false;
+
+function populateStageChoices(classic) {
+  classicGroup = classic;
+  settings.stage.replaceChildren();
+  if (!classic) {
+    const option = document.createElement('option');
+    option.value = 'campaign';
+    option.textContent = 'Campaign · all 10 stages';
+    settings.stage.append(option);
+  }
+  stages.forEach(({ name }, index) => {
+    if ((index >= campaignStageCount) !== classic) return;
+    const option = document.createElement('option');
+    option.value = String(index);
+    const number = classic ? index - campaignStageCount + 1 : index + 1;
+    option.textContent = number + '. ' + name;
+    settings.stage.append(option);
+  });
+  settings.stage.value = String(classic ? campaignStageCount : 0);
+  groupButtons.forEach((button, index) => button.setAttribute('aria-pressed', String(index === Number(classic))));
+}
+
+for (const [index, button] of groupButtons.entries()) {
+  button.onclick = () => {
+    if (mode !== 'intro' || classicGroup === Boolean(index)) return;
+    populateStageChoices(Boolean(index));
+    reset();
+  };
+}
+stages.forEach((_, index) => {
   const split = document.createElement('p');
-  split.id = `split-${index}`;
+  split.id = 'split-' + index;
   stageTimes.append(split);
 });
-settings.stage.value = '0';
+populateStageChoices(false);
 const keys = new Set();
 const movementKeys = new Set(['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD']);
 const keyboardMove = { direction: 0, held: 0, startedAt: 0 };
@@ -216,7 +243,9 @@ let rescueReady;
 let spawnedBalls;
 let elapsed, recordKey, bestTime, audioContext;
 let stageStart, aimAngle, remainingBricks;
-let lastCleanupProgress, brickBandsByY, wallBandsByY;
+let brickGrid, brickLayerInvalid = true, brickLayerContrast;
+const dirtyBricks = new Set();
+let lastCleanupProgress, brickBuckets, wallBuckets;
 let lastBrickSound = -Infinity;
 const sessionRecords = new Map();
 const timeDisplay = byId('run-time');
@@ -299,9 +328,14 @@ function saveRecord(key, seconds) {
   }
 }
 
+function stageRecordNumber(index) {
+  return (stages[index].recordId ?? index) + 1;
+}
+
 function loadBestTime() {
+  const recordStage = runOptions.stage === 'campaign' ? 'campaign' : (stages[level].recordId ?? level);
   // Keep times on the revised course separate from the previous layout.
-  recordKey = `void-breaker:best:classic-chains:${runOptions.stage}:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
+  recordKey = `void-breaker:best:classic-chains:${recordStage}:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
   bestTime = readRecord(recordKey);
   bestDisplay.textContent = bestTime === undefined ? '—' : formatTime(bestTime);
 }
@@ -309,7 +343,7 @@ function loadBestTime() {
 /** Compare this split with the previous record before storing a faster time. */
 function finishStage() {
   const seconds = elapsed - stageStart;
-  const key = `${recordKey}:stage:${level + 1}`;
+  const key = `${recordKey}:stage:${stageRecordNumber(level)}`;
   const previousBest = readRecord(key);
   const faster = previousBest === undefined || seconds < previousBest;
   if (faster) saveRecord(key, seconds);
@@ -373,7 +407,7 @@ function playBrickSound() {
 function hud() {
   byId('score').textContent = String(score).padStart(4, '0');
   byId('level').textContent = stages[level].classic
-    ? `Classic ${level - campaignStageCount + 1} / ${classicStageCount}`
+    ? `${level - campaignStageCount + 1} / ${classicStageCount}`
     : `${level + 1} / ${campaignStageCount}`;
   byId('remaining-bricks').textContent = remainingBricks;
   byId('lives').textContent = lives;
@@ -393,10 +427,17 @@ function show(next, title = '', description = '', button = '') {
     routePreviewUntil = time + 3.5;
   }
   stageLock.hidden = next === 'intro';
+  for (const button of groupButtons) button.disabled = next !== 'intro';
   controlStatus.textContent = next === 'serve' ? 'Ready to serve. Space or tap the board to launch.' :
     next === 'play' ? 'Ball in play' : next === 'paused' ? 'Paused' : '';
   for (const control of Object.values(settings)) control.disabled = next !== 'intro';
+  const fixedLayout = Boolean(stages[level].reference);
+  settings.layout.hidden = fixedLayout;
+  settings.layout.disabled ||= fixedLayout;
+  byId('density-label').hidden = fixedLayout;
+  byId('fixed-layout').hidden = !fixedLayout;
   byId('overlay').hidden = ['play', 'serve'].includes(next);
+  byId('overlay').setAttribute('data-mode', next);
   byId('headline').textContent = title;
   byId('description').textContent = description;
   byId('action').replaceChildren(document.createTextNode(button + ' '));
@@ -447,15 +488,20 @@ function buildWalls(paths) {
   return [...blocks.values()];
 }
 
-/** Index solid blocks by height so each ball checks only nearby rows. */
+/** Index solids in two dimensions so dense layouts keep collision work local. */
 function indexBlocks(blocks) {
-  const bands = [];
+  const buckets = [];
   for (const block of blocks) {
-    const first = Math.floor((block.y - radius) / collisionBand);
-    const last = Math.floor((block.y + block.h + radius) / collisionBand);
-    for (let band = first; band <= last; band++) (bands[band] ??= []).push(block);
+    const top = Math.floor((block.y - radius) / collisionBand);
+    const bottom = Math.floor((block.y + block.h + radius) / collisionBand);
+    const left = Math.floor((block.x - radius) / collisionBand);
+    const right = Math.floor((block.x + block.w + radius) / collisionBand);
+    for (let row = top; row <= bottom; row++) {
+      const band = buckets[row] ??= [];
+      for (let column = left; column <= right; column++) (band[column] ??= []).push(block);
+    }
   }
-  return bands;
+  return buckets;
 }
 
 /** Pick a paddle-facing brick with a clear vertical path from the serve line. */
@@ -493,6 +539,9 @@ function fillStage() {
     buildWalls([...stage.walls, shell]).filter(wall => !sideRoute || !blocksSideRoute(wall, sideRoute));
   if (sideRoute) addChannelWalls(sideRoute);
   const grid = Array.from({ length: rowCount }, () => Array(columns));
+  brickGrid = grid;
+  brickLayerInvalid = true;
+  dirtyBricks.clear();
   tiles = [];
   for (let row = 0; row < rowCount; row++) {
     for (let column = 0; column < columns; column++) {
@@ -502,9 +551,9 @@ function fillStage() {
       const y = brickTop + row * cellSize;
       const cell = stage.reference ? stage.cell(column, row) : null;
       if (stage.reference && !cell) continue;
-      if (cell === 'steel' || cell === 'gate' || cell === 'blueGate') {
+      if (cell === 'steel' || cell === 'gate' || cell === 'blueGate' || cell === 'yellowGate') {
         wallBlocks.push({ x, y, w: cellSize, h: cellSize, hp: 2, maxHp: 2,
-          breakable: cell !== 'steel', referenceColor: cell === 'blueGate' ? '#3595ba' : '#787876' });
+          breakable: cell !== 'steel', referenceColor: cell === 'blueGate' ? '#3595ba' : cell === 'yellowGate' ? '#e1cb35' : '#787876' });
         continue;
       }
       if (sideRoute && (sideRoute.sign > 0 ? x < sideRoute.edge - .01 : x + brickSize > sideRoute.edge + .01)) continue;
@@ -516,7 +565,7 @@ function fillStage() {
           y + brickSize + wallClearance > wall.y)) continue;
       const tile = {
         x, y, row, column, w: cellSize, h: cellSize, cleared: false,
-        color: stage.reference ? { pink: '#e92768', green: '#41df31', orange: '#eaa32c' }[cell] :
+        color: stage.reference ? { pink: '#e92768', scarlet: '#e13c2a', green: '#41df31', orange: '#eaa32c' }[cell] :
           brickBands[(Math.floor((row + 2 * Math.sin(u * 4)) / 3) + level + brickBands.length) % brickBands.length],
       };
       // Reward a clean rear entry with a split brick on the first row.
@@ -540,8 +589,8 @@ function fillStage() {
     if (tile.row % 2 === 1 && (tile.column + Math.floor(tile.row / 2) + level) % splitSpacing === 0 &&
         isInterior(tile)) tile.split = true;
   }
-  brickBandsByY = indexBlocks(tiles);
-  wallBandsByY = indexBlocks(wallBlocks);
+  brickBuckets = indexBlocks(tiles);
+  wallBuckets = indexBlocks(wallBlocks);
   const findRelay = starter => {
     for (let step = 1; step <= 4; step++) {
       const relay = grid[starter.row - step]?.[starter.column];
@@ -631,7 +680,7 @@ function reset() {
   updateClock();
   loadBestTime();
   for (let i = 0; i < stages.length; i++) {
-    const best = readRecord(`${recordKey}:stage:${i + 1}`);
+    const best = readRecord(`${recordKey}:stage:${stageRecordNumber(i)}`);
     const item = byId(`split-${i}`);
     item.hidden = selection === 'campaign' ? i >= campaignStageCount : i !== level;
     item.textContent = `${i + 1}. ${stages[i].name}\n${best === undefined ? '—' : `Best · ${formatTime(best)}`}`;
@@ -809,8 +858,10 @@ window.addEventListener('blur', () => {
 function hit(tile, ball, face) {
   if (tile.power) pickups.push({ ...tile.power, x: tile.x + tile.w / 2, y: tile.y + tile.h });
   tile.cleared = true;
+  dirtyBricks.add(tile);
   lastCleanupProgress = elapsed;
   remainingBricks--;
+  if (remainingBricks === 8) brickLayerInvalid = true;
   playBrickSound();
   if (tile.split) spawnSplitBalls(tile, ball, face);
   if (tile.rescue) rescueReady = true;
@@ -1021,13 +1072,14 @@ function advanceBall(ball, dt, previousPaddleX) {
     return;
   }
   const band = Math.floor(ball.y / collisionBand);
-  const wall = closestBlock(ball, wallBandsByY[band] ?? [], block => block.hp > 0);
+  const column = Math.floor(ball.x / collisionBand);
+  const wall = closestBlock(ball, wallBuckets[band]?.[column] ?? [], block => block.hp > 0);
   if (wall) {
     bounceOffWall(ball, wall, lastX, lastY);
     if (wall.breakable) wall.hp--;
     return;
   }
-  const tile = closestBlock(ball, brickBandsByY[band] ?? [], brick => !brick.cleared);
+  const tile = closestBlock(ball, brickBuckets[band]?.[column] ?? [], brick => !brick.cleared);
   if (tile) {
     if (tile.split && balls.length + spawnedBalls.length >= ballLimit()) {
       // At the cap, keep the chain moving by giving the incoming ball the drill.
@@ -1139,12 +1191,12 @@ for (let y = 24; y < height; y += 16) {
 }
 
 /** Draw each touching square with a solid fill and a thin interior seam. */
-function drawBlock(block, color) {
+function drawBlock(block, color, context = ctx) {
   const { x, y, w, h } = block;
-  ctx.fillStyle = color;
-  ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = preferences.contrast ? '#07101b' : '#142235';
-  ctx.strokeRect(x + .5, y + .5, w - 1, h - 1);
+  context.fillStyle = color;
+  context.fillRect(x, y, w, h);
+  context.strokeStyle = preferences.contrast ? '#07101b' : '#142235';
+  context.strokeRect(x + .5, y + .5, w - 1, h - 1);
 }
 
 function drawWall(block) {
@@ -1211,31 +1263,70 @@ function drawSideRoute() {
   ctx.restore();
 }
 
+const brickLayer = document.createElement('canvas');
+brickLayer.width = width;
+brickLayer.height = height;
+const brickContext = brickLayer.getContext('2d');
+
+function paintBrick(tile) {
+  if (!tile || tile.cleared) return;
+  drawBlock(tile, tile.power && !stages[level].reference ? powerBrickColor : tile.color, brickContext);
+  if (remainingBricks <= 8 || preferences.contrast) {
+    brickContext.strokeStyle = remainingBricks <= 8 ? '#f2d594' : '#aac9e8';
+    brickContext.strokeRect(tile.x + 1.5, tile.y + 1.5, tile.w - 3, tile.h - 3);
+  }
+  if (tile.split) {
+    const mark = stages[level].reference ? tile.w * .23 : 5;
+    brickContext.fillStyle = '#b4c9de';
+    brickContext.fillRect(tile.x + (tile.w - mark) / 2, tile.y + (tile.h - mark) / 2, mark, mark);
+    if (tile.starter) {
+      brickContext.strokeStyle = '#f2d594';
+      brickContext.strokeRect(tile.x + 2, tile.y + 2, tile.w - 4, tile.h - 4);
+    }
+  }
+  if (tile.rescue) {
+    brickContext.fillStyle = rescueColor;
+    const inset = Math.min(3, tile.w / 4);
+    brickContext.fillRect(tile.x + inset, tile.y + tile.h - 2 * inset, tile.w - 2 * inset, inset);
+  }
+}
+
+// Keep dense brick grids on a separate layer. Patch only cells touched by hits.
+function renderBrickLayer() {
+  if (brickLayerInvalid || brickLayerContrast !== preferences.contrast) {
+    brickContext.clearRect(0, 0, width, height);
+    tiles.forEach(paintBrick);
+    brickLayerInvalid = false;
+    brickLayerContrast = preferences.contrast;
+  } else {
+    for (const tile of dirtyBricks) {
+      const x = Math.floor(tile.x) - 1;
+      const y = Math.floor(tile.y) - 1;
+      const w = Math.ceil(tile.x + tile.w) - x + 1;
+      const h = Math.ceil(tile.y + tile.h) - y + 1;
+      brickContext.save();
+      brickContext.beginPath();
+      brickContext.rect(x, y, w, h);
+      brickContext.clip();
+      brickContext.clearRect(x, y, w, h);
+      for (let row = tile.row - 1; row <= tile.row + 1; row++) {
+        for (let column = tile.column - 1; column <= tile.column + 1; column++) {
+          paintBrick(brickGrid[row]?.[column]);
+        }
+      }
+      brickContext.restore();
+    }
+  }
+  dirtyBricks.clear();
+}
+
 function draw() {
   ctx.drawImage(backdrop, 0, 0);
   shape(15.5, 15.5, width - 31, height - 31, 10, null, '#647f9e70');
   if (sideRoute && mode === 'serve' && time < routePreviewUntil) drawSideRoute();
   if (rescueReady) shape(16, height - 18, width - 32, 4, 2, rescueColor);
-  for (const tile of tiles) {
-    if (tile.cleared) continue;
-    drawBlock(tile, tile.power && !stages[level].reference ? powerBrickColor : tile.color);
-    if (remainingBricks <= 8 || preferences.contrast) {
-      ctx.strokeStyle = remainingBricks <= 8 ? '#f2d594' : '#aac9e8';
-      ctx.strokeRect(tile.x + 1.5, tile.y + 1.5, tile.w - 3, tile.h - 3);
-    }
-    if (tile.split) {
-      ctx.fillStyle = '#b4c9de';
-      ctx.fillRect(tile.x + tile.w / 2 - 2.5, tile.y + tile.h / 2 - 2.5, 5, 5);
-      if (tile.starter) {
-        ctx.strokeStyle = '#f2d594';
-        ctx.strokeRect(tile.x + 2, tile.y + 2, tile.w - 4, tile.h - 4);
-      }
-    }
-    if (tile.rescue) {
-      ctx.fillStyle = rescueColor;
-      ctx.fillRect(tile.x + 3, tile.y + tile.h - 6, tile.w - 6, 3);
-    }
-  }
+  renderBrickLayer();
+  ctx.drawImage(brickLayer, 0, 0);
   for (const block of wallBlocks) {
     if (block.hp > 0) drawWall(block);
   }

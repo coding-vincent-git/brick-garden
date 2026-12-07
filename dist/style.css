@@ -25,6 +25,7 @@ kbd { font: inherit; font-size: .75rem; margin-left: 7px; padding: 3px 6px; bord
 canvas { display: block; width: 100%; }
 #overlay { position: absolute; inset: 0; display: grid; place-items: center; padding-top: 15%; background: linear-gradient(transparent 29%, #0c1522b0 58%, #0c152260); text-align: center; }
 #overlay[hidden] { display: none; }
+#overlay[data-mode="intro"] { align-items: end; padding: 0 10px 3%; }
 #message { background: #152235ed; border: 1px solid #4b647f; border-radius: 16px; padding: 20px 28px; box-shadow: 0 10px 36px #050a1380; }
 #headline { font-size: clamp(26px, 4vw, 44px); letter-spacing: -.04em; }
 #description { margin: 8px 0 16px; color: #b6c4d5; line-height: 1.4; }
@@ -75,6 +76,9 @@ aside { display: grid; gap: 9px; }
 .stage-picker { position: relative; display: flex; min-width: 0; align-items: center; gap: 8px; }
 .stage-picker label { font-weight: bold; }
 .stage-picker select { min-width: 0; }
+.stage-groups { display: flex; flex: 0 0 auto; gap: 3px; }
+.stage-groups button { padding: 7px 9px; font-size: .875rem; }
+.stage-groups button[aria-pressed="true"] { background: #a8c1dc; color: #142032; border-color: #a8c1dc; }
 #stage-lock { position: absolute; top: 100%; right: 0; margin-top: 2px; color: #aebdd0; font-size: .75rem; }
 .options select, .stage-picker select {
   display: block; width: 100%; appearance: none; border: 1px solid #3b5068;
@@ -83,6 +87,7 @@ aside { display: grid; gap: 9px; }
     linear-gradient(135deg, #a8c1dc 50%, transparent 50%) right 9px center / 5px 5px no-repeat #1a293a;
 }
 .options select:disabled, .stage-picker select:disabled { opacity: .62; }
+.options select[hidden] { display: none; }
 .options button { margin-top: 5px; }
 footer { color: #acbed1; margin-top: 18px; font-size: .9rem; }
 footer span { color: #87a3bf; margin-right: 6px; }
@@ -97,10 +102,13 @@ footer span { color: #87a3bf; margin-right: 6px; }
   .keyboard-hints { display: none; }
   .touch-hints { display: flex; }
 }
-@media (max-width: 470px) {
+@media (max-width: 620px) {
   header { flex-wrap: wrap; }
-  .header-controls { width: 100%; justify-content: space-between; }
-  .stage-picker { flex: 1; }
+  .header-controls { width: 100%; justify-content: space-between; align-items: end; }
+  .stage-picker { flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .stage-groups { grid-column: 1 / -1; }
+}
+@media (max-width: 470px) {
   aside { grid-template-columns: 1fr; }
   #message { padding: 10px 13px; }
   #description { font-size: .95rem; margin: 4px 0 9px; }

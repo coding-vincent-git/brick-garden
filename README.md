@@ -1,6 +1,6 @@
 # Void Breaker
 
-Void Breaker is a browser arcade game with 28 freely selectable stages. Choose from ten Original stages and eighteen Classic stages, including three transcribed player layouts, or play the ten Original stages in order in Campaign. Each brick takes one hit. Amber wall squares take two or three hits depending on difficulty. Blue-gray steel walls are solid.
+Void Breaker is a browser arcade game with 15 freely selectable stages. Pick Original or Classic above the stage menu. Classic contains the five player-authored layouts. Campaign plays the ten Original stages in order. Bricks take one hit, gate sections can be broken, and steel walls stay solid.
 
 ## Run locally
 
@@ -38,7 +38,7 @@ All bricks break in one hit. Split bricks, marked with pale squares, appear alon
 
 The starting paddle is aligned with an outlined split brick through a clear lane. Where the bank is deep enough, a second split sits directly behind it to start a chain. When six or fewer bricks remain and eight seconds pass without a brick hit, the next paddle bounce can turn up to 12 degrees toward a remaining brick. The effect requires a successful paddle return.
 
-Collision checks use horizontal bands to limit the number of blocks tested per ball. At eight active balls, trails, particles, and simultaneous impact sounds are reduced while the physics step stays the same.
+Collision checks use spatial buckets to limit the number of blocks tested per ball. A cached canvas layer redraws only damaged brick areas. At eight active balls, trails, particles, and simultaneous impact sounds are reduced while the physics step stays the same.
 
 ## Power-ups
 
@@ -61,7 +61,7 @@ Standard launches span 390–480 canvas pixels per second. Relaxed launches span
 
 ## Game settings
 
-Choose any stage before starting a run. Open Game settings to choose Classic or Dense. Dense adds a row to each cluster. Relaxed mode has more power-up bricks, a slower launch, and seven reserve balls. The active-ball cap is ten in Standard and sixteen in Relaxed. Keyboard paddle speed can be set to 650, 850, or 1050 canvas pixels per second. Single stages and Campaign have separate records.
+Choose any stage before starting a run. Open Game settings to choose Standard or Dense. Dense adds a row to each cluster. Relaxed mode has more power-up bricks, a slower launch, and seven reserve balls. The active-ball cap is ten in Standard and sixteen in Relaxed. Keyboard paddle speed can be set to 650, 850, or 1050 canvas pixels per second. Single stages and Campaign have separate records.
 
 High contrast adds stronger ball and brick outlines and a visible pattern on intact wall squares. Sound volume and mute control the synthesized brick sound. These three preferences can be changed during play and are saved locally.
 
