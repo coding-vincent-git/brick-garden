@@ -1,6 +1,6 @@
-# Brick Garden
+# Void Breaker
 
-Brick Garden is a browser arcade game. Bounce the ball into plant bricks to expose their roots. Hit an exposed root within 13 seconds to clear the tile permanently. A canopy grows back if the root survives. Clear every tile to advance through all three gardens.
+Void Breaker is a browser arcade game. Break every brick in one hit to advance through three stages. Three hits on the same wall square open a gap.
 
 ## Run locally
 
@@ -11,7 +11,7 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 | Move the paddle | Left and right arrow keys, A and D, or touch |
 | Start or launch | Space or Play game. Tap the board to launch a replacement ball. |
 | Pause or resume | P, Escape, or the Pause button |
-| Restart the run | Restart garden |
+| Restart the run | Restart stage |
 
 ## Source layout
 
@@ -24,23 +24,17 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 
 ## Game loop
 
-`reset()` starts a run at the first garden with three balls. `fillGarden()` turns the current layout into tiles and docks the ball. `act()` routes the player's primary action according to the current mode, such as launching, resuming, or advancing.
+`reset()` starts a run at the first stage with three balls. `fillStage()` turns the current layout into tiles and docks the ball. `act()` routes the player's primary action according to the current mode, such as launching, resuming, or advancing.
 
-`frame()` uses the browser's animation callback to schedule drawing. An accumulator feeds `step()` fixed intervals of 1/240 second, keeping collision distances consistent across refresh rates. Each step updates the paddle, garden clock, regrowth, particles, and ball. `draw()` paints the latest state using a 1040 × 690 coordinate space. Pointer input is scaled to match the displayed board. Keyboard controls move the paddle at 850 canvas pixels per second.
+`frame()` uses the browser's animation callback to schedule drawing. An accumulator feeds `step()` fixed intervals of 1/240 second, keeping collision distances consistent across refresh rates. Each step updates the paddle, stage clock, pickups, particles, and balls. `draw()` paints the latest state using a 1280 × 800 coordinate space. Touch input is scaled to match the displayed board. Keyboard controls move the paddle at 850 canvas pixels per second by default.
 
-## Tile lifecycle
+## Bricks and walls
 
-| State | On impact | Over time |
-| --- | --- | --- |
-| Canopy (`leaf`) | Exposes roots and awards 10 points | Stays planted |
-| Exposed root (`root`) | Clears permanently and awards 35 points | Grows back after 13 seconds of garden time, once the ball leaves the tile |
-| Cleared (`clear`) | The ball passes through | Stays cleared |
-
-The gold bar on an exposed root shows the remaining regrowth time. The clock advances during play and while waiting to serve a replacement ball. Pausing freezes it. Losing a ball preserves the garden and score as long as a ball remains.
+Ordinary and power-up bricks break in one hit. Every wall is one square thick. Each wall square takes three hits, and surviving wall squares do not block progression.
 
 ## Power-ups
 
-Light blue-gray bricks release a pickup on their first hit. Its symbol identifies the effect. Catch it with the paddle. A brick that regrows keeps its ordinary appearance after releasing its power-up.
+Light blue-gray bricks release a pickup on their first hit. Its symbol identifies the effect. Catch it with the paddle.
 
 | Symbol | Effect |
 | --- | --- |
@@ -49,17 +43,17 @@ Light blue-gray bricks release a pickup on their first hit. Its symbol identifie
 | + | Adds a reserve ball, up to five |
 | ×3 | Launches two extra balls, or four in Relaxed mode |
 
-Catching another pickup of the same timed type refreshes that effect. Pause freezes the timers. Lose a reserve ball only when all balls in play have fallen. A new garden resets timed effects and keeps any remaining reserves.
+Catching another pickup of the same timed type refreshes that effect. Pause freezes the timers. Lose a reserve ball only when all balls in play have fallen. A new stage resets timed effects and keeps any remaining reserves.
 
-Each garden adds a different arrangement of permanent walls, from one barrier in the first garden to three in the last. Balls bounce off their top, bottom, and sides. Falling pickups pass through.
+Each stage adds a different arrangement of destructible walls, from one barrier in the first stage to three in the last. Balls bounce off their top, bottom, and sides. Falling pickups pass through.
 
 ## Game settings
 
-Before starting a run, choose Classic or Dense brick layouts. Dense fills more slots and adds a seventh row to each garden. Relaxed difficulty increases the number of power-up bricks and raises the active-ball cap from five to nine, with four extra balls per multiball pickup. Keyboard paddle speed can be set to 650, 850, or 1050 canvas pixels per second. Restart garden returns to the settings screen.
+Before starting a run, choose Classic or Dense brick layouts. Dense fills more slots and adds a seventh row to each stage. Relaxed difficulty increases the number of power-up bricks and raises the active-ball cap from five to nine, with four extra balls per multiball pickup. Keyboard paddle speed can be set to 650, 850, or 1050 canvas pixels per second. Restart stage returns to the settings screen.
 
 ## Modify the game
 
-- Edit `gardens` in `dist/game.js` to change the layouts. Use `1` for a tile and `0` for a gap. The current layouts fit within sixteen columns and six rows. Keep rows the same length so the layout stays centered. For larger layouts, review the row-color palette and board spacing.
-- To change the regrowth duration, update both `hit()` and the bar calculation in `draw()`.
+- Edit `stages` in `dist/game.js` to change the layouts. Use `1` for two touching bricks and `0` for a gap. The current layouts fit within thirty-two columns and six rows in Classic mode. Keep rows the same length so the layout stays centered. For larger layouts, review the available board space.
+- Edit `wallsByLevel` to place walls and `wallDurability` to set hits per wall square.
 - To tune difficulty, adjust the launch velocities in `launch()` or the paddle bounce angle and speed cap in `step()`.
-- Run `node --check dist/game.js` to check JavaScript syntax. For a browser smoke test, launch a ball, expose a root, and watch it regrow. Then clear an exposed root and check that the tile stays empty.
+- Run `node --check dist/game.js` to check JavaScript syntax. For a browser smoke test, launch a ball, clear a brick in one hit, then hit a wall square three times and check that a gap opens.

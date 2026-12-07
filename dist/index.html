@@ -2,23 +2,23 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Break the canopy and clear the roots in this botanical arcade game.">
-<title>Brick Garden</title>
+<meta name="description" content="Break dense brick grids and blast through destructible walls.">
+<title>Void Breaker</title>
 <link rel="stylesheet" href="style.css">
 <main>
   <header>
-    <div class="brand"><span class="emblem" aria-hidden="true">▦</span><div><h1>Brick Garden</h1></div></div>
+    <div class="brand"><span class="emblem" aria-hidden="true">▦</span><div><h1>Void Breaker</h1></div></div>
     <button id="pause" type="button" disabled>Pause <kbd>P</kbd></button>
   </header>
   <div class="layout">
-    <section class="game" aria-label="Brick Garden game">
+    <section class="game" aria-label="Void Breaker game">
       <div class="board">
         <!-- Canvas draws the board. Native buttons handle overlay actions. -->
-        <canvas id="field" width="1040" height="690" aria-label="Game board"></canvas>
+        <canvas id="field" width="1280" height="800" aria-label="Game board"></canvas>
         <div id="overlay">
           <div id="message">
             <h2 id="headline">Ready to play?</h2>
-            <p id="description">Break the bricks, then clear their roots before they regrow.</p>
+            <p id="description">Clear the bricks. Hit wall segments repeatedly to open a path.</p>
             <button id="action" type="button">Play game <kbd>Space</kbd></button>
           </div>
         </div>
@@ -29,7 +29,7 @@
     <aside>
       <section class="panel stats" aria-label="Game statistics">
         <div class="score"><span class="label">SCORE</span><strong id="score">0000</strong></div>
-        <div class="numbers"><div><span class="label">GARDEN</span><strong id="level">1 / 3</strong></div><div><span class="label">BALLS LEFT</span><strong id="lives" aria-label="3 balls left">● ● ●</strong></div></div>
+        <div class="numbers"><div><span class="label">STAGE</span><strong id="level">1 / 3</strong></div><div><span class="label">BALLS LEFT</span><strong id="lives" aria-label="3 balls left">● ● ●</strong></div></div>
       </section>
       <section class="panel guide options" aria-labelledby="options-title">
         <h2 id="options-title">Game settings</h2>
@@ -49,14 +49,12 @@
           <option value="850" selected>Fast</option>
           <option value="1050">Very fast</option>
         </select>
-        <button id="restart" type="button">Restart garden</button>
+        <button id="restart" type="button">Restart run</button>
       </section>
       <section class="panel guide">
         <h2>Field guide</h2>
-        <div class="sample"><span class="chip leaf" aria-hidden="true">▰</span><div><strong>Brick</strong><p>Hit a brick to expose its roots.</p></div></div>
-        <div class="sample"><span class="chip root" aria-hidden="true">♧</span><div><strong>Roots</strong><p>Hit the roots to clear the tile for good.</p></div></div>
-        <div class="sample"><span class="chip timer" aria-hidden="true">◷</span><div><strong>Regrowth</strong><p>When the timer runs out, the canopy returns.</p></div></div>
-        <div class="sample"><span class="chip wall" aria-hidden="true">━</span><div><strong>Walls</strong><p>Solid barriers bounce balls. Power-ups fall through.</p></div></div>
+        <div class="sample"><span class="chip leaf" aria-hidden="true">▰</span><div><strong>Brick</strong><p>Breaks in one hit.</p></div></div>
+        <div class="sample"><span class="chip wall" aria-hidden="true">━</span><div><strong>Walls</strong><p>Each wall square breaks after three hits. Power-ups pass through.</p></div></div>
       </section>
       <section class="panel guide">
         <h2>Power-ups</h2>
@@ -69,7 +67,7 @@
       </section>
     </aside>
   </div>
-  <footer>Clear every root to reach the next garden.</footer>
+  <footer>Clear all bricks to advance. Walls are optional.</footer>
 </main>
 <!-- Load after the controls so game.js can bind to them immediately. -->
 <script src="game.js"></script>

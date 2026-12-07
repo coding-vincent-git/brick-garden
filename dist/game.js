@@ -1,5 +1,5 @@
 /**
- * Browser entry point. The canvas uses a fixed 1040 × 690 coordinate space
+ * Browser entry point. The canvas uses a fixed 1280 × 800 coordinate space
  * that CSS scales to fit. Positions are in canvas pixels, velocities in
  * pixels per second, and simulation durations in seconds.
  */
@@ -7,7 +7,8 @@ const canvas = document.querySelector('#field');
 const ctx = canvas.getContext('2d');
 const byId = id => document.getElementById(id);
 const { width, height } = canvas;
-const radius = 7;
+// A ball must fit through the gap left by a single broken wall square.
+const radius = 5;
 const paddleWidth = 112;
 const paddle = { x: width / 2, y: height - 41, width: paddleWidth, height: 15 };
 const powerUps = [
@@ -26,33 +27,33 @@ const settings = {
   paddleSpeed: byId('paddle-speed'),
 };
 let runOptions;
-const colors = ['#425e78', '#3e5871', '#3a526a', '#364d64', '#32475d', '#2f4359'];
-// Each string is a row. A 1 plants a tile, a 0 leaves a gap, and the row
-// index selects its canopy color from the palette above.
-const gardens = [
+const brickColor = '#466380';
+// A 1 fills two adjacent brick positions and a 0 leaves an opening.
+const stages = [
   ['0011111111111100', '0111111111111110', '1111111111111111', '1111111111111111', '1111111111111111', '0111111111111110'],
   ['1111011111101111', '1111111111111111', '1111111111111111', '0111111111111110', '0111111111111110', '0011111111111100'],
   ['1011111111111101', '1111111111111111', '1111011111101111', '1111111111111111', '1111111111111111', '1011111111111101'],
 ];
-const brickSize = 52 / 1.5;
-const brickPitch = 49;
-// Walls sit between the lowest dense row and the paddle. Staggering the
-// later walls leaves routes around them while adding more rebound angles.
+const brickSize = 52 / 3;
+const wallSize = 12;
+const wallDurability = 3;
+const wallColor = '#778699';
+// Each wall is one square thick. Layouts specify start position and length
+// in segments. Longer, staggered walls leave multiple paths to the bricks.
 const wallsByLevel = [
-  [{ x: 440, y: 446, w: 160, h: 16 }],
-  [{ x: 260, y: 435, w: 180, h: 16 }, { x: 605, y: 495, w: 180, h: 16 }],
-  [{ x: 145, y: 425, w: 225, h: 16 }, { x: 670, y: 425, w: 225, h: 16 },
-   { x: 395, y: 495, w: 250, h: 16 }],
+  [[418, 407, 37]],
+  [[102, 392, 38], [714, 474, 38]],
+  [[58, 374, 44], [694, 374, 44], [400, 486, 40]],
 ];
 const keys = new Set();
 // Modes: intro, serve, play, paused, next, lost, won.
-// The garden clock runs during play and while serving. Overlays freeze it.
-let tiles, level, score, lives, mode, previousMode, time, particles, balls;
+// The stage clock runs during play and while serving. Overlays freeze it.
+let tiles, wallBlocks, level, score, lives, mode, previousMode, time, particles, balls;
 let pickups, wideUntil, slowUntil, pickupNotice, noticeUntil;
 
 function hud() {
   byId('score').textContent = String(score).padStart(4, '0');
-  byId('level').textContent = `${level + 1} / ${gardens.length}`;
+  byId('level').textContent = `${level + 1} / ${stages.length}`;
   byId('lives').textContent = Array.from({ length: Math.max(3, lives) }, (_, i) => i < lives ? '●' : '○').join(' ');
   byId('lives').setAttribute('aria-label', `${lives} balls left`);
 }
@@ -77,18 +78,23 @@ function dockBall() {
   balls = [{ x: paddle.x, y: paddle.y - radius - 2, vx: 0, vy: 0, trail: [] }];
 }
 
-/** Build the current garden and reset its clock and positions. */
-function fillGarden() {
-  const original = gardens[level];
-  const layout = runOptions.dense
+/** Build the stage's brick grid and destructible walls. */
+function fillStage() {
+  const original = stages[level];
+  const pattern = runOptions.dense
     ? [...original.map((row, i) => i % 2 ? row : '1111111111111111'), '0111011111101110']
     : original;
-  const left = (width - (layout[0].length - 1) * brickPitch - brickSize) / 2;
-  tiles = layout.flatMap((row, r) => [...row].flatMap((cell, c) =>
+  const layout = pattern.map(row => [...row].flatMap(cell => [cell, cell]));
+  const left = (width - layout[0].length * brickSize) / 2;
+  tiles = layout.flatMap((row, r) => row.flatMap((cell, c) =>
     cell === '1' ? [{
-      x: left + c * brickPitch, y: 61 + r * brickPitch, w: brickSize, h: brickSize,
-      color: colors[r % colors.length], state: 'leaf',
+      x: left + c * brickSize, y: 58 + r * brickSize,
+      w: brickSize, h: brickSize, cleared: false,
     }] : []));
+  wallBlocks = wallsByLevel[level].flatMap(([x, y, count]) =>
+    Array.from({ length: count }, (_, i) => ({
+      x: x + i * wallSize, y, w: wallSize, h: wallSize, hp: wallDurability,
+    })));
   // Put a multiball brick near the center of the lowest row. Distribute the
   // other types across the board so players can aim for a specific pickup.
   const lowest = tiles.filter(tile => tile.y === tiles.at(-1).y);
@@ -119,8 +125,8 @@ function reset() {
   };
   level = score = 0;
   lives = 3;
-  fillGarden();
-  show('intro', 'Ready to play?', 'Break the bricks, then clear their roots before they regrow.', 'Play game');
+  fillStage();
+  show('intro', 'Ready to play?', 'Clear the bricks. Hit wall segments repeatedly to open a path.', 'Play game');
 }
 
 function launch() {
@@ -137,7 +143,7 @@ function togglePause() {
   if (mode === 'paused') show(previousMode);
   else if (mode === 'play' || mode === 'serve') {
     previousMode = mode;
-    show('paused', 'Taking a breather?', 'Your garden is on hold.', 'Resume');
+    show('paused', 'Taking a breather?', 'Your run is on hold.', 'Resume');
   }
 }
 
@@ -147,7 +153,7 @@ function act() {
   else if (mode === 'intro' || mode === 'serve') launch();
   else if (mode === 'next') {
     level++;
-    fillGarden();
+    fillStage();
     launch();
   } else if (mode === 'lost' || mode === 'won') {
     reset();
@@ -199,32 +205,23 @@ window.addEventListener('blur', () => {
   if (mode === 'play') togglePause();
 });
 
-/**
- * Expose roots for 10 points, or clear exposed roots permanently for 35.
- * A newly exposed root can regrow after 13 seconds of garden time.
- * Clearing the last tile opens the next garden or the final score.
- */
+/** Break a brick immediately and release its pickup, if it has one. */
 function hit(tile, ball) {
-  const clearing = tile.state === 'root';
-  if (!clearing && tile.power) {
-    pickups.push({ ...tile.power, x: tile.x + tile.w / 2, y: tile.y + tile.h });
-    tile.power = undefined;
-  }
-  tile.state = clearing ? 'clear' : 'root';
-  tile.until = time + 13;
-  score += clearing ? 35 : 10;
+  if (tile.power) pickups.push({ ...tile.power, x: tile.x + tile.w / 2, y: tile.y + tile.h });
+  tile.cleared = true;
+  score += 35;
   hud();
   for (let i = 0; i < 12; i++) {
     const angle = Math.random() * Math.PI * 2;
     const speed = 30 + Math.random() * 105;
     particles.push({
       x: ball.x, y: ball.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-      life: .25 + Math.random() * .28, color: clearing ? '#9daab9' : tile.color,
+      life: .25 + Math.random() * .28, color: tile.power ? powerBrickColor : brickColor,
     });
   }
-  if (tiles.every(plant => plant.state === 'clear')) {
-    if (level === gardens.length - 1) show('won', 'Garden cleared!', `Final score · ${score}`, 'Play again');
-    else show('next', 'Garden cleared!', 'A new garden is ready for you.', 'Next garden');
+  if (tiles.every(brick => brick.cleared)) {
+    if (level === stages.length - 1) show('won', 'Stage cleared!', `Final score · ${score}`, 'Play again');
+    else show('next', 'Stage cleared!', 'The next stage is ready.', 'Next stage');
   }
 }
 
@@ -288,14 +285,6 @@ function step(dt) {
     move(paddle.x);
   }
   updatePowerStatus();
-  for (const tile of tiles) {
-    // Wait until every ball leaves the tile bounds before regrowing a brick.
-    if (tile.state === 'root' && time >= tile.until &&
-        balls.every(ball => ball.x < tile.x - radius || ball.x > tile.x + tile.w + radius ||
-         ball.y < tile.y - radius || ball.y > tile.y + tile.h + radius)) {
-      tile.state = 'leaf';
-    }
-  }
   for (const p of particles) {
     p.x += p.vx * dt;
     p.y += p.vy * dt;
@@ -368,21 +357,36 @@ function advanceBall(ball, dt, previousPaddleX) {
     ball.vx = Math.sin(angle) * speed;
     ball.vy = -Math.cos(angle) * speed;
   }
-  for (const wall of wallsByLevel[level]) {
-    if (bounceOffBlock(ball, wall, lastX, lastY)) return;
+  const wall = closestBlock(ball, wallBlocks, block => block.hp > 0);
+  if (wall) {
+    bounceOffBlock(ball, wall, lastX, lastY);
+    wall.hp--;
+    return;
   }
-  for (const tile of tiles) {
-    if (tile.state !== 'clear' && bounceOffBlock(ball, tile, lastX, lastY)) {
-      hit(tile, ball);
-      return;
-    }
+  const tile = closestBlock(ball, tiles, brick => !brick.cleared);
+  if (tile) {
+    bounceOffBlock(ball, tile, lastX, lastY);
+    hit(tile, ball);
   }
 }
 
-/** Resolve a solid rectangle hit along the ball's entry axis. */
+/** At a seam, hit the square nearest to the ball rather than the first in the row. */
+function closestBlock(ball, blocks, isSolid) {
+  let closest = null;
+  let distance = Infinity;
+  for (const block of blocks) {
+    if (!isSolid(block) || ball.x <= block.x - radius || ball.x >= block.x + block.w + radius ||
+        ball.y <= block.y - radius || ball.y >= block.y + block.h + radius) continue;
+    const toCenter = (ball.x - block.x - block.w / 2) ** 2 + (ball.y - block.y - block.h / 2) ** 2;
+    if (toCenter < distance) {
+      closest = block;
+      distance = toCenter;
+    }
+  }
+  return closest;
+}
+
 function bounceOffBlock(ball, block, lastX, lastY) {
-  if (ball.x <= block.x - radius || ball.x >= block.x + block.w + radius ||
-      ball.y <= block.y - radius || ball.y >= block.y + block.h + radius) return false;
   if (lastY <= block.y - radius || lastY >= block.y + block.h + radius) {
     ball.y = lastY;
     ball.vy *= -1;
@@ -390,7 +394,6 @@ function bounceOffBlock(ball, block, lastX, lastY) {
     ball.x = lastX;
     ball.vx *= -1;
   }
-  return true;
 }
 
 function shape(x, y, w, h, r, fill, outline) {
@@ -404,23 +407,6 @@ function shape(x, y, w, h, r, fill, outline) {
     ctx.strokeStyle = outline;
     ctx.stroke();
   }
-}
-
-/** Draw the exposed root icon around its center. */
-function drawRoots(x, y) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.strokeStyle = '#a9b9cc';
-  ctx.lineWidth = 1.25;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-7, -6); ctx.lineTo(0, -2); ctx.lineTo(8, -7);
-  ctx.moveTo(0, -6); ctx.lineTo(0, 8);
-  ctx.moveTo(-10, 5); ctx.lineTo(-5, 1); ctx.lineTo(0, -2); ctx.lineTo(4, 2); ctx.lineTo(10, 5);
-  ctx.moveTo(-5, 1); ctx.lineTo(-5, 7);
-  ctx.moveTo(4, 2); ctx.lineTo(5, 7);
-  ctx.stroke();
-  ctx.restore();
 }
 
 // Draw the static gradient and dot grid once, then copy them into each frame.
@@ -438,28 +424,23 @@ for (let y = 24; y < height; y += 16) {
   for (let x = 24; x < width; x += 16) bg.fillRect(x, y, 1.2, 1.2);
 }
 
-/** Paint the board, including regrowth bars, particles, and the ball trail. */
+/** Draw each touching square with a solid fill and a thin interior seam. */
+function drawBlock(block, color) {
+  const { x, y, w, h } = block;
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = '#142235';
+  ctx.strokeRect(x + .5, y + .5, w - 1, h - 1);
+}
+
 function draw() {
   ctx.drawImage(backdrop, 0, 0);
   shape(15.5, 15.5, width - 31, height - 31, 10, null, '#647f9e70');
   for (const tile of tiles) {
-    const { x, y, w, h, color, state } = tile;
-    if (state === 'clear') {
-      shape(x, y, w, h, 6, null, '#6983a029');
-    } else if (state === 'leaf') {
-      shape(x, y + 3, w, h, 6, '#05091280');
-      shape(x, y, w, h, 6, tile.power ? powerBrickColor : color);
-      shape(x + 2, y + 2, w - 4, h - 4, 4, null, '#cadaeb35');
-    } else {
-      shape(x, y, w, h, 6, '#253040', '#596b80');
-      drawRoots(x + w / 2, y + h / 2 - 2);
-      ctx.fillStyle = '#8ea4bb';
-      ctx.fillRect(x + 5, y + h - 6, (w - 10) * Math.max(0, (tile.until - time) / 13), 2);
-    }
+    if (!tile.cleared) drawBlock(tile, tile.power ? powerBrickColor : brickColor);
   }
-  for (const wall of wallsByLevel[level]) {
-    shape(wall.x, wall.y, wall.w, wall.h, 4, '#344454', '#8594a5');
-    shape(wall.x + 4, wall.y + 4, wall.w - 8, 2, 1, '#6d8195');
+  for (const block of wallBlocks) {
+    if (block.hp > 0) drawBlock(block, wallColor);
   }
   for (const pickup of pickups) {
     shape(pickup.x - pickupRadius, pickup.y - pickupRadius,
