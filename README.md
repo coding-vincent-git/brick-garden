@@ -1,6 +1,6 @@
 # Void Breaker
 
-Void Breaker is a browser arcade game with ten freely selectable stages. Play a single stage or choose Campaign to play all ten in order. Each brick takes one hit, and three hits on the same wall square open a gap.
+Void Breaker is a browser arcade game with ten freely selectable stages. Play a single stage or choose Campaign to play all ten in order. Each brick takes one hit. Wall squares take two hits in the first four stages and in Relaxed mode, or three hits otherwise.
 
 ## Run locally
 
@@ -34,7 +34,7 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 
 The timer counts only while balls are in play. Waiting to launch, pausing, and reading the stage-clear screen do not add time. Each completed stage displays its time and difference from its previous best. Stage and full-run records use local browser storage for the selected layout, difficulty, and keyboard paddle speed.
 
-All bricks break in one hit. Each cluster contains one split brick marked with a pale square. It spawns three balls at the center of the broken brick with randomized directions and speeds, up to the active-ball limit. The last eight bricks are outlined. Each wall square takes three hits and shows more cracks as it weakens. Surviving wall squares do not block progression.
+All bricks break in one hit. Each brick bank contains two split bricks marked with pale squares. Each one spawns three balls at the center of the broken brick with randomized directions and speeds, up to the active-ball limit. The last eight bricks are outlined. Wall squares show cracks as they weaken. Surviving wall squares do not block progression.
 
 ## Power-ups
 
@@ -47,7 +47,7 @@ Light blue-gray bricks release a pickup on their first hit. Its symbol identifie
 
 Catching another pickup of the same timed type refreshes that effect. Pause freezes the timers. Lose a reserve ball only when all balls in play have fallen. A new stage resets timed effects and keeps any remaining reserves.
 
-Destructible walls surround selected brick clusters on three sides. The opening direction and wall arrangement vary by stage. Balls can enter through the opening or through a gap they break. Falling pickups pass through walls.
+Destructible walls form long rails, partial frames, dividers, and staggered turns. Balls can travel through open lanes or through gaps they break. Falling pickups pass through walls.
 
 ## Game settings
 
@@ -57,7 +57,7 @@ High contrast adds stronger ball and brick outlines and a visible pattern on int
 
 ## Modify the game
 
-- Edit `stages` in `dist/game.js` to choose occupied zones and `clusterPatterns` to change their silhouettes. Use `1` for one brick and `0` for a gap. Check spacing between the clusters, walls, and paddle when changing their dimensions.
-- Edit each stage's `walls` list to place enclosures and `wallDurability` to set hits per wall square.
+- Edit `stages` in `dist/game.js` to choose occupied zones and `clusterPatterns` to set the widths of individual rows. Check spacing between brick banks, walls, and the paddle when changing their dimensions.
+- Edit each stage's `walls` list to place horizontal rails and vertical dividers.
 - To tune difficulty, adjust the launch velocities in `launch()` or the paddle bounce angle and speed cap in `step()`.
-- Run `node --check dist/game.js` to check JavaScript syntax. For a browser smoke test, launch a ball, clear a brick in one hit, then hit a wall square three times and check that a gap opens.
+- Run `node --check dist/game.js` to check JavaScript syntax. For a browser smoke test, launch a ball, clear a brick in one hit, then break a wall square and check that a gap opens.

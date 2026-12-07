@@ -26,34 +26,35 @@ const settings = {
   paddleSpeed: byId('paddle-speed'),
 };
 let runOptions;
-const brickColor = '#466380';
-// Three four-slot bands let each stage use its own silhouettes and wall entrances.
+const brickBands = ['#466a90', '#557a99', '#567f87', '#665e8b'];
+// Each layout fills broad brick banks and uses separate wall runs for its lanes.
+// A wall run is [x, y, segment count, vertical]. Crossings share one segment.
 const stages = [
-  { name: 'Open Gate', layout: ['A..B', 'CDDC', '.AD.'], walls: [[5, 'bottom']] },
-  { name: 'Twin Wings', layout: ['.EE.', 'A..B', 'CDDC'], walls: [[4, 'right'], [7, 'left']] },
-  { name: 'Sidewind', layout: ['CAB.', '.DCF', 'B.EC'], walls: [[1, 'bottom'], [7, 'left']] },
-  { name: 'Crossroads', layout: ['.FC.', 'EDBE', '.FAA'], walls: [[2, 'left'], [5, 'bottom'], [7, 'right']] },
-  { name: 'Terraces', layout: ['ABCD', '.FE.', 'CBEA'], walls: [[0, 'right'], [6, 'top'], [11, 'left']] },
-  { name: 'Split Orbit', layout: ['E.FB', 'DC.B', '.EAF'], walls: [[2, 'bottom'], [4, 'right'], [10, 'left']] },
-  { name: 'Switchback', layout: ['FC.A', 'BAEC', 'D.FE'], walls: [[1, 'left'], [7, 'bottom'], [8, 'right'], [10, 'top']] },
-  { name: 'Crownline', layout: ['CEFD', 'A.BF', 'EDAC'], walls: [[0, 'bottom'], [3, 'left'], [6, 'top'], [9, 'right']] },
-  { name: 'Interlock', layout: ['BDEF', 'FAC.', 'ECBD'], walls: [[1, 'right'], [4, 'bottom'], [6, 'left'], [9, 'top'], [11, 'left']] },
-  { name: 'Final Concourse', layout: ['FEDC', 'ABFE', 'DCBA'], walls: [[0, 'right'], [3, 'bottom'], [5, 'top'], [6, 'bottom'], [8, 'right'], [11, 'left']] },
+  { name: 'Open Gate', layout: ['ABBA', 'CEEC', 'F..F'], walls: [[630, 28, 16, true], [98, 490, 19, false], [910, 490, 19, false]] },
+  { name: 'Twin Wings', layout: ['ABCD', 'CEFC', 'DEED'], walls: [[364, 182, 14, true], [896, 182, 14, true], [448, 490, 12, false], [672, 490, 12, false]] },
+  { name: 'Sidewind', layout: ['BFDA', 'E.AC', 'CFBE'], walls: [[98, 182, 19, false], [364, 182, 11, true], [364, 336, 19, false], [896, 336, 13, false]] },
+  { name: 'Crossroads', layout: ['FEEC', 'ADDA', 'BEEF'], walls: [[630, 28, 9, true], [630, 336, 11, true], [98, 182, 24, false], [840, 182, 24, false], [294, 490, 16, false]] },
+  { name: 'Terraces', layout: ['AAFA', 'CFBC', 'ECCE'], walls: [[98, 182, 27, false], [476, 182, 11, false], [630, 336, 21, false], [924, 336, 18, false], [896, 336, 11, true]] },
+  { name: 'Split Orbit', layout: ['DCEA', 'BFEB', 'AFCD'], walls: [[98, 28, 14, false], [98, 28, 16, true], [1176, 28, 18, true], [994, 28, 14, false], [364, 490, 15, false], [700, 490, 15, false]] },
+  { name: 'Switchback', layout: ['FCAB', 'BDEC', 'DEFA'], walls: [[364, 28, 23, true], [364, 336, 19, false], [896, 266, 16, true], [630, 490, 20, false], [98, 336, 14, false]] },
+  { name: 'Crownline', layout: ['CEFD', 'AABF', 'EDAC'], walls: [[98, 28, 77, false], [98, 28, 18, true], [1176, 28, 18, true], [364, 182, 11, true], [896, 182, 11, true], [490, 490, 21, false]] },
+  { name: 'Interlock', layout: ['BDEF', 'FACE', 'ECBD'], walls: [[364, 28, 12, true], [378, 182, 18, false], [630, 182, 11, true], [644, 336, 18, false], [896, 336, 12, true], [112, 490, 26, false]] },
+  { name: 'Final Concourse', layout: ['FEDC', 'ABFE', 'DCBA'], walls: [[98, 28, 77, false], [98, 28, 25, true], [1176, 28, 25, true], [364, 182, 11, true], [630, 182, 11, true], [896, 182, 11, true], [98, 490, 28, false], [784, 490, 29, false]] },
 ];
 const clusterPatterns = {
-  A: ['0011111100', '0111111110', '1111111111', '0111111110', '0011111100'],
-  B: ['0011111100', '0111111110', '1111111111', '1111111111', '1111111111'],
-  C: ['1111111111', '1111111111', '0111111110', '0011111100', '0001111000'],
-  D: ['1111111111', '1110000111', '1110000111', '1110000111', '1111111111'],
-  E: ['0111111110', '1111111111', '1111111111', '1111111111', '0111111110'],
-  F: ['1111111000', '1111111100', '0111111110', '0011111111', '0001111111'],
+  A: [12, 14, 14, 14, 14, 12],
+  B: [8, 10, 12, 14, 14, 14],
+  C: [14, 14, 14, 12, 10, 8],
+  D: [14, 14, 10, 10, 14, 14],
+  E: [14, 14, 14, 14, 14, 14],
+  F: [12, 14, 14, 14, 12, 10],
 };
 const brickSize = 52 / 3;
 const wallSize = 14;
 const wallDurability = 3;
 const wallColor = '#778699';
-const clusterColumns = [112, 406, 700, 994];
-const clusterRows = [56, 207, 358];
+const clusterColumns = [116, 384, 652, 920];
+const clusterRows = [58, 204, 354];
 const stageTimes = byId('stage-time-list');
 stages.forEach(({ name }, index) => {
   const option = document.createElement('option');
@@ -152,7 +153,7 @@ function saveRecord(key, seconds) {
 
 function loadBestTime() {
   // Keep times on the revised course separate from the previous layout.
-  recordKey = `void-breaker:best:ten-stages:${runOptions.stage}:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
+  recordKey = `void-breaker:best:wide-banks:${runOptions.stage}:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
   bestTime = readRecord(recordKey);
   bestDisplay.textContent = bestTime === undefined ? '—' : formatTime(bestTime);
 }
@@ -250,29 +251,19 @@ function dockBall() {
   balls = [{ x: paddle.x, y: paddle.y - radius - 2, vx: 0, vy: 0, trail: [] }];
 }
 
-/** Build a one-square-thick frame with one side left open. */
-function buildEnclosure({ column, row, opening }, brickRows) {
-  const clearance = 14;
-  const left = clusterColumns[column] - wallSize - clearance;
-  const top = clusterRows[row] - wallSize - clearance;
-  const columns = Math.ceil((10 * brickSize + 2 * clearance) / wallSize) + 2;
-  const rows = Math.ceil((brickRows * brickSize + 2 * clearance) / wallSize) + 2;
-  const blocks = [];
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < columns; c++) {
-      const onWall = (r === 0 && opening !== 'top') ||
-        (r === rows - 1 && opening !== 'bottom') ||
-        (c === 0 && opening !== 'left') ||
-        (c === columns - 1 && opening !== 'right');
-      if (onWall) {
-        blocks.push({
-          x: left + c * wallSize, y: top + r * wallSize,
-          w: wallSize, h: wallSize, hp: wallDurability,
-        });
-      }
+/** Assemble the runs and share segments where rails or dividers meet. */
+function buildWalls(runs) {
+  const blocks = new Map();
+  const hp = level < 4 || runOptions.relaxed ? 2 : wallDurability;
+  for (const [x, y, count, vertical] of runs) {
+    for (let i = 0; i < count; i++) {
+      const left = x + (vertical ? 0 : i * wallSize);
+      const top = y + (vertical ? i * wallSize : 0);
+      const key = left + ',' + top;
+      blocks.set(key, { x: left, y: top, w: wallSize, h: wallSize, hp, maxHp: hp });
     }
   }
-  return blocks;
+  return [...blocks.values()];
 }
 
 /** Build the stage's brick grid and destructible walls. */
@@ -280,21 +271,19 @@ function fillStage() {
   tiles = clusterRows.flatMap((top, zoneRow) => clusterColumns.flatMap((left, zoneCol) => {
     const outline = clusterPatterns[stages[level].layout[zoneRow][zoneCol]];
     if (!outline) return [];
-    const pattern = runOptions.dense ? [...outline, '0011111100'] : outline;
-    const cluster = pattern.flatMap((row, r) => [...row].flatMap((cell, c) =>
-      cell === '1' ? [{
-        x: left + c * brickSize, y: top + r * brickSize,
-        w: brickSize, h: brickSize, cleared: false,
-      }] : []));
-    // Exactly one split brick per cluster, along its accessible lower edge.
-    cluster.at(-1 - (zoneRow + zoneCol + level) % 4).split = true;
+    const rows = runOptions.dense ? [...outline, 14] : outline;
+    const cluster = rows.flatMap((count, row) => Array.from({ length: count }, (_, column) => ({
+      x: left + ((14 - count) / 2 + column) * brickSize,
+      y: top + row * brickSize,
+      w: brickSize, h: brickSize, cleared: false,
+      color: brickBands[(row + zoneRow + level) % brickBands.length],
+    })));
+    // Put split bricks at both ends of the lowest row to open up dense banks.
+    cluster[cluster.length - 2].split = true;
+    cluster[cluster.length - rows.at(-1) + 1].split = true;
     return cluster;
   }));
-  wallBlocks = stages[level].walls.flatMap(([zone, opening]) => buildEnclosure({
-    column: zone % clusterColumns.length,
-    row: Math.floor(zone / clusterColumns.length),
-    opening,
-  }, runOptions.dense ? 6 : 5));
+  wallBlocks = buildWalls(stages[level].walls);
   const dropSpacing = runOptions.relaxed ? 3 : 5;
   tiles.forEach((tile, index) => {
     if (!tile.split && !tile.power && (index + level) % dropSpacing === 0) {
@@ -452,14 +441,14 @@ function hit(tile, ball, face) {
     const speed = 30 + Math.random() * 105;
     particles.push({
       x: ball.x, y: ball.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-      life: .25 + Math.random() * .28, color: tile.power ? powerBrickColor : brickColor,
+      life: .25 + Math.random() * .28, color: tile.power ? powerBrickColor : tile.color,
     });
   }
   if (remainingBricks === 0) finishStage();
 }
 
 function ballLimit() {
-  return runOptions.relaxed ? 16 : 10;
+  return runOptions.relaxed ? 19 : 13;
 }
 
 /** Spawn three balls at the brick center and fan them out toward the open face. */
@@ -684,7 +673,7 @@ function drawBlock(block, color) {
 function drawWall(block) {
   drawBlock(block, preferences.contrast ? '#e0e8ed' : wallColor);
   const { x, y } = block;
-  if (preferences.contrast || block.hp < wallDurability) {
+  if (preferences.contrast || block.hp < block.maxHp) {
     ctx.strokeStyle = preferences.contrast ? '#152132' : '#344454';
     ctx.beginPath();
     ctx.moveTo(x + 3, y + 2);
@@ -722,7 +711,7 @@ function draw() {
   shape(15.5, 15.5, width - 31, height - 31, 10, null, '#647f9e70');
   for (const tile of tiles) {
     if (tile.cleared) continue;
-    drawBlock(tile, tile.power ? powerBrickColor : brickColor);
+    drawBlock(tile, tile.power ? powerBrickColor : tile.color);
     if (remainingBricks <= 8 || preferences.contrast) {
       ctx.strokeStyle = remainingBricks <= 8 ? '#f2d594' : '#aac9e8';
       ctx.strokeRect(tile.x + 1.5, tile.y + 1.5, tile.w - 3, tile.h - 3);
