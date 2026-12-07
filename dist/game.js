@@ -522,8 +522,12 @@ function indexBlocks(blocks) {
 }
 
 /** Pick a paddle-facing brick with a clear vertical path from the serve line. */
-function findStarterBrick(canChain = () => true) {
-  const candidates = [...tiles].sort((a, b) => b.y - a.y ||
+function findStarterBrick(grid, canChain = () => true) {
+  // Only the bottom brick of each column can have a clear vertical serve.
+  // Testing those candidates avoids scanning thousands of buried cells.
+  const candidates = Array.from({ length: grid[0].length }, (_, column) =>
+    grid.findLast(row => row[column])?.[column]).filter(Boolean);
+  candidates.sort((a, b) => b.y - a.y ||
     Math.abs(a.x + a.w / 2 - width / 2) - Math.abs(b.x + b.w / 2 - width / 2));
   const launchY = paddle.y - radius - 2;
   return candidates.find(tile => {
@@ -622,7 +626,7 @@ function fillStage() {
     }
     return undefined;
   };
-  const starter = findStarterBrick(findRelay) ?? findStarterBrick();
+  const starter = findStarterBrick(grid, findRelay) ?? findStarterBrick(grid);
   const entranceX = stage.serveColumn === undefined ? width / 2 : left + stage.serveColumn * cellSize;
   const openingGate = stage.reference && !starter ? findOpeningGate(entranceX) : undefined;
   if (openingGate) openingGate.starter = true;

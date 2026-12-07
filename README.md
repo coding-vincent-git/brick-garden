@@ -59,7 +59,7 @@ Each stage has an original silhouette, with shapes inspired by islands, ridges, 
 
 Drift Islands, Crescent Reach, and Soft Arch have a vertical corridor bounded by two breakable walls. Its overhead route is previewed briefly before the first serve. Use Align with side lane before serving, then send the ball straight up. At the top, the route carries it across horizontally and drops it vertically onto a split brick behind the bank. Dragging on touchscreens repositions the paddle while serving, and a tap launches from the current position.
 
-Standard launches span 390–480 canvas pixels per second. Relaxed launches span 340–430. Each paddle return adds 5 pixels per second, up to 105 above the stage's starting speed. Split balls use the same stage speed range as their baseline.
+Classic uses the same launch-speed difficulty scale as Original, sampled across its five stages. Opening stages have a longer drill and closer split spacing. Standard launches span 390–480 canvas pixels per second. Relaxed launches span 340–430. Each paddle return adds 5 pixels per second, up to 105 above the stage's starting speed. Split balls use the same stage speed range as their baseline.
 
 ## Game settings
 
@@ -76,4 +76,4 @@ High contrast adds stronger ball and brick outlines and a visible pattern on int
 
 ## Compare stage pacing
 
-Run `node tools/pace-check.mjs --verify` to simulate three fixed-seed runs per stage in Standard mode. The same controller launches and moves the paddle in each category. The table reports first contact, first multiball, time to half the bricks, progress, and clears within 150 seconds. Optional source path arguments let you compare another revision. The fixture measures pacing and catches physics regressions. Assess feel and input usability in the browser.
+Run `node tools/pace-check.mjs --verify` to simulate three fixed-seed runs per stage. Use `--relaxed`, `--dense`, or both to compare those settings as well. The same controller launches and moves the paddle in each category. The table reports first contact, first multiball, time to half the bricks, progress, and clears within 150 seconds. Optional source path arguments let you compare another revision. The fixture measures pacing and catches physics regressions. Assess feel and input usability in the browser.

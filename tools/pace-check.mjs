@@ -18,7 +18,12 @@ const byId = id => {
   return elements.get(id);
 };
 
+const scenario = {
+  density: args.includes('--dense') ? 'dense' : 'classic',
+  difficulty: args.includes('--relaxed') ? 'relaxed' : 'standard',
+};
 const context = createContext({
+  scenario,
   document: {
     activeElement: null, addEventListener() {}, documentElement: element(), getElementById: byId,
     createElement: element, createTextNode: () => ({}),
@@ -44,6 +49,8 @@ const results = runInContext(source + `
       seed = run;
       populateStageChoices(Boolean(stage.classic));
       settings.stage.value = String(index);
+      settings.layout.value = scenario.density;
+      settings.difficulty.value = scenario.difficulty;
       reset();
       const initial = remainingBricks;
       let firstHit, firstSplit, half, lastSix;
@@ -137,6 +144,11 @@ if (args.includes('--verify')) {
       assert.ok(stage.percent >= 95, stage.stage + ' progress at 150 seconds');
     }
   }
-  const medianHalf = stages => stages.map(row => row.half).sort((a, b) => a - b)[Math.floor(stages.length / 2)];
+  const medianHalf = stages => {
+    const times = stages.map(row => row.half).sort((a, b) => a - b);
+    const middle = Math.floor(times.length / 2);
+    return times.length % 2 ? times[middle] : (times[middle - 1] + times[middle]) / 2;
+  };
+  console.log(`Median time to half the bricks: Original ${medianHalf(original)}s, Classic ${medianHalf(classic)}s`);
   assert.ok(Math.abs(medianHalf(original) - medianHalf(classic)) <= 4, 'Category midpoint pacing');
 }
