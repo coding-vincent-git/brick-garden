@@ -1,13 +1,20 @@
 /* Page palette, typography, and shared control styles. */
 * { box-sizing: border-box; }
-:root { color-scheme: dark; font-family: "Trebuchet MS", system-ui, sans-serif; color: #dbe6f3; background: #0b111b; }
-body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 40% 0%, #1c2c42, #0b111b 73%); }
+:root { color-scheme: dark; font-family: "Trebuchet MS", system-ui, sans-serif; color: #dbe6f3; background: #111112; }
+body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 30% 0%, #353537 0%, #222224 48%, #111112 100%); }
 main { max-width: 1800px; margin: auto; padding: 36px 30px 24px; }
 header, .brand, .header-controls { display: flex; align-items: center; }
 header { justify-content: space-between; gap: 14px; padding-bottom: 20px; }
 .header-controls { gap: 12px; }
 .brand { gap: 14px; }
-.emblem { display: grid; place-items: center; background: #87a3bf; color: #101a28; font-size: 31px; width: 51px; height: 51px; border-radius: 15px; }
+.emblem { position: relative; display: grid; place-items: center; flex: 0 0 54px; width: 54px; height: 54px; overflow: hidden; border: 1px solid #7f778e; border-radius: 15px; background: linear-gradient(145deg, #443954, #211c30 58%, #171622); box-shadow: inset 0 1px #ffffff36, 0 5px 12px #0005; }
+.emblem-bricks { display: grid; grid-template-columns: repeat(3, 7px); grid-template-rows: repeat(3, 5px); gap: 2px; transform: translate(-1px, -7px) rotate(-11deg); }
+.emblem-bricks i { background: linear-gradient(145deg, #ffc278, #e46870); border-radius: 1.5px; }
+.emblem-bricks i:nth-child(n+4) { background: linear-gradient(145deg, #9ee4d2, #4e8ebb); }
+.emblem-bricks i:nth-child(n+7) { background: linear-gradient(145deg, #d7b8f7, #8271c7); }
+.emblem-bricks i:nth-child(6), .emblem-bricks i:nth-child(9) { opacity: .32; }
+.emblem::before { content: ""; position: absolute; width: 13px; height: 3px; border-radius: 2px; background: #e9deff; bottom: 9px; left: calc(50% - 7px); }
+.emblem::after { content: ""; position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #ffe09d; box-shadow: 0 0 7px #ffb77c; bottom: 16px; right: 12px; }
 h1, h2, p { margin: 0; }
 h1, h2 { font-family: Georgia, serif; font-weight: normal; }
 h1 { font-size: clamp(29px, 4vw, 43px); line-height: 1; letter-spacing: -.04em; }
@@ -91,12 +98,14 @@ aside { display: grid; gap: 9px; }
 .options button { margin-top: 5px; }
 footer { color: #acbed1; margin-top: 18px; font-size: .9rem; }
 footer span { color: #87a3bf; margin-right: 6px; }
-/* Move the sidebar below the game on narrow screens, then stack its panels. */
-@media (max-width: 800px) {
-  main { padding: 20px 14px; }
-  .layout { grid-template-columns: minmax(0, 1fr); }
+/* Give the board more room at the annotated desktop width without scaling its input surface. */
+@media (max-width: 1370px) {
+  .layout { width: min(100%, 89vw, 1052px); margin-inline: auto; grid-template-columns: minmax(0, 1fr); }
   aside { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
   #restart { grid-column: 1 / -1; }
+}
+@media (max-width: 800px) {
+  main { padding: 20px 14px; }
 }
 @media (pointer: coarse) {
   .keyboard-hints { display: none; }
@@ -113,5 +122,8 @@ footer span { color: #87a3bf; margin-right: 6px; }
   #message { padding: 10px 13px; }
   #description { font-size: .95rem; margin: 4px 0 9px; }
   #overlay { padding-top: 21%; }
-  .emblem { width: 41px; height: 41px; }
+  .emblem { flex-basis: 44px; width: 44px; height: 44px; }
+  .emblem-bricks { transform: translate(-1px, -6px) rotate(-11deg) scale(.9); }
+  .emblem::before { bottom: 6px; }
+  .emblem::after { bottom: 12px; right: 9px; }
 }

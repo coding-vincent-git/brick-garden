@@ -297,10 +297,10 @@ for (const control of [volumeControl, muteControl, contrastControl]) {
 applyPreferences();
 
 function formatTime(seconds) {
-  const tenths = Math.floor(seconds * 10 + 1e-8);
-  const minutes = String(Math.floor(tenths / 600)).padStart(2, '0');
-  const remainder = String(Math.floor(tenths / 10) % 60).padStart(2, '0');
-  return `${minutes}:${remainder}.${tenths % 10}`;
+  const wholeSeconds = Math.floor(seconds + 1e-8);
+  const minutes = String(Math.floor(wholeSeconds / 60)).padStart(2, '0');
+  const remainder = String(wholeSeconds % 60).padStart(2, '0');
+  return `${minutes}:${remainder}`;
 }
 
 function updateClock() {
@@ -1181,8 +1181,8 @@ backdrop.width = width;
 backdrop.height = height;
 const bg = backdrop.getContext('2d');
 const gradient = bg.createLinearGradient(0, 0, 0, height);
-gradient.addColorStop(0, '#182638');
-gradient.addColorStop(1, '#0a121e');
+gradient.addColorStop(0, '#262628');
+gradient.addColorStop(1, '#141415');
 bg.fillStyle = gradient;
 bg.fillRect(0, 0, width, height);
 bg.fillStyle = '#9db8d020';
