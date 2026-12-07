@@ -12,7 +12,7 @@ h1, h2 { font-family: Georgia, serif; font-weight: normal; }
 h1 { font-size: clamp(29px, 4vw, 43px); line-height: 1; letter-spacing: -.04em; }
 .brand p, .label { color: #a1b2c7; font-size: .875rem; letter-spacing: .13em; font-weight: bold; }
 .brand p { margin-top: 6px; font-size: .75rem; }
-button { cursor: pointer; background: #1a293a; color: inherit; border: 1px solid #3b5068; border-radius: 10px; padding: 11px 14px; font-family: inherit; font-size: .9rem; font-weight: bold; }
+button { cursor: pointer; background: #1a293a; color: inherit; border: 1px solid #3b5068; border-radius: 10px; padding: 11px 14px; font-family: inherit; font-size: 1rem; font-weight: bold; }
 button:hover:not(:disabled) { filter: brightness(1.18); }
 button:focus-visible { outline: 2px solid #b4cde7; outline-offset: 3px; }
 button:disabled { opacity: .5; cursor: default; }
@@ -39,19 +39,20 @@ aside { display: grid; gap: 14px; }
 .guide { padding: 17px; }
 .guide h2 { font-size: 1.6rem; margin-bottom: 14px; }
 .sample { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; }
-.sample p { margin-top: 3px; color: #adbed2; font-size: .9rem; line-height: 1.35; }
+.sample p { margin-top: 3px; color: #adbed2; font-size: 1rem; line-height: 1.35; }
 .chip { flex: 0 0 35px; height: 31px; display: grid; place-items: center; border-radius: 6px; font-size: 22px; }
 .leaf { background: #476480; color: #d4dfed; }
 .wall { background: #344454; color: #a9b9cc; }
+.split { background: #466380; color: #b4c9de; }
 .power-wide, .power-slow, .power-ball, .power-multi { flex-basis: 28px; height: 28px; color: #111c2a; font-size: 1rem; font-weight: bold; }
 .power-wide { background: #668da0; }
 .power-slow { background: #81789d; }
 .power-ball { background: #9d8776; }
 .power-multi { background: #659789; }
-#powers { margin-top: 14px; color: #a8c1dc; font-size: .875rem; }
+#powers { margin-top: 14px; color: #a8c1dc; font-size: 1rem; }
 .options { display: grid; gap: 8px; }
 .options h2 { margin-bottom: 4px; }
-.options label { color: #adbed2; font-size: .875rem; }
+.options label { color: #adbed2; font-size: 1rem; }
 .options select {
   display: block; width: 100%; appearance: none; border: 1px solid #3b5068;
   border-radius: 8px; padding: 9px 28px 9px 10px; color: inherit; font: inherit;
@@ -72,7 +73,7 @@ footer span { color: #87a3bf; margin-right: 6px; }
 @media (max-width: 470px) {
   aside { grid-template-columns: 1fr; }
   #message { padding: 10px 13px; }
-  #description { font-size: .875rem; margin: 4px 0 9px; }
+  #description { font-size: .95rem; margin: 4px 0 9px; }
   #overlay { padding-top: 21%; }
   .emblem { width: 41px; height: 41px; }
 }

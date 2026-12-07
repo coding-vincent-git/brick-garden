@@ -8,7 +8,7 @@ const ctx = canvas.getContext('2d');
 const byId = id => document.getElementById(id);
 const { width, height } = canvas;
 // A ball must fit through the gap left by a single broken wall square.
-const radius = 5;
+const radius = 6;
 const paddleWidth = 112;
 const paddle = { x: width / 2, y: height - 41, width: paddleWidth, height: 15 };
 const powerUps = [
@@ -19,7 +19,7 @@ const powerUps = [
 ];
 const powerBrickColor = '#7893a9';
 const powerDuration = 12;
-const pickupRadius = 13;
+const pickupRadius = 15;
 const maxLives = 5;
 const settings = {
   layout: byId('layout-choice'),
@@ -28,28 +28,30 @@ const settings = {
 };
 let runOptions;
 const brickColor = '#466380';
-// A 1 fills two adjacent brick positions and a 0 leaves an opening.
+// Each stage uses a different cluster shape. Nine copies occupy a 3 × 3
+// array of zones, with open lanes between the clusters and walls.
 const stages = [
-  ['0011111111111100', '0111111111111110', '1111111111111111', '1111111111111111', '1111111111111111', '0111111111111110'],
-  ['1111011111101111', '1111111111111111', '1111111111111111', '0111111111111110', '0111111111111110', '0011111111111100'],
-  ['1011111111111101', '1111111111111111', '1111011111101111', '1111111111111111', '1111111111111111', '1011111111111101'],
+  ['0111111110', '1111111111', '1111111111', '0111111110'],
+  ['1111111111', '1111111111', '0111111110', '0011111100', '0001111000'],
+  ['1101111011', '1111111111', '1111111111', '1111111111', '0111111110'],
 ];
 const brickSize = 52 / 3;
-const wallSize = 12;
+const wallSize = 14;
 const wallDurability = 3;
 const wallColor = '#778699';
 // Each wall is one square thick. Layouts specify start position and length
 // in segments. Longer, staggered walls leave multiple paths to the bricks.
 const wallsByLevel = [
-  [[418, 407, 37]],
-  [[102, 392, 38], [714, 474, 38]],
-  [[58, 374, 44], [694, 374, 44], [400, 486, 40]],
+  [[416, 407, 32]],
+  [[102, 392, 33], [714, 474, 33]],
+  [[58, 374, 38], [694, 374, 38], [400, 486, 34]],
 ];
 const keys = new Set();
 // Modes: intro, serve, play, paused, next, lost, won.
 // The stage clock runs during play and while serving. Overlays freeze it.
 let tiles, wallBlocks, level, score, lives, mode, previousMode, time, particles, balls;
 let pickups, wideUntil, slowUntil, pickupNotice, noticeUntil;
+let spawnedBalls;
 
 function hud() {
   byId('score').textContent = String(score).padStart(4, '0');
@@ -80,17 +82,19 @@ function dockBall() {
 
 /** Build the stage's brick grid and destructible walls. */
 function fillStage() {
-  const original = stages[level];
   const pattern = runOptions.dense
-    ? [...original.map((row, i) => i % 2 ? row : '1111111111111111'), '0111011111101110']
-    : original;
-  const layout = pattern.map(row => [...row].flatMap(cell => [cell, cell]));
-  const left = (width - layout[0].length * brickSize) / 2;
-  tiles = layout.flatMap((row, r) => row.flatMap((cell, c) =>
-    cell === '1' ? [{
-      x: left + c * brickSize, y: 58 + r * brickSize,
-      w: brickSize, h: brickSize, cleared: false,
-    }] : []));
+    ? [...stages[level].map(() => '1111111111'), '0111111110']
+    : stages[level];
+  tiles = [55, 226, 546].flatMap((top, zoneRow) => [80, 553, 1026].flatMap((left, zoneCol) => {
+    const cluster = pattern.flatMap((row, r) => [...row].flatMap((cell, c) =>
+      cell === '1' ? [{
+        x: left + c * brickSize, y: top + r * brickSize,
+        w: brickSize, h: brickSize, cleared: false,
+      }] : []));
+    // Exactly one split brick per cluster, along its accessible lower edge.
+    cluster.at(-1 - (zoneRow + zoneCol + level) % 4).split = true;
+    return cluster;
+  }));
   wallBlocks = wallsByLevel[level].flatMap(([x, y, count]) =>
     Array.from({ length: count }, (_, i) => ({
       x: x + i * wallSize, y, w: wallSize, h: wallSize, hp: wallDurability,
@@ -101,13 +105,14 @@ function fillStage() {
   lowest[Math.floor(lowest.length / 2)].power = powerUps[3];
   const dropSpacing = runOptions.relaxed ? 3 : 5;
   tiles.forEach((tile, index) => {
-    if (!tile.power && (index + level) % dropSpacing === 0) {
+    if (!tile.split && !tile.power && (index + level) % dropSpacing === 0) {
       tile.power = powerUps[Math.floor((index + level) / dropSpacing) % powerUps.length];
     }
   });
   time = 0;
   particles = [];
   pickups = [];
+  spawnedBalls = [];
   wideUntil = slowUntil = noticeUntil = 0;
   pickupNotice = '';
   paddle.width = paddleWidth;
@@ -206,9 +211,10 @@ window.addEventListener('blur', () => {
 });
 
 /** Break a brick immediately and release its pickup, if it has one. */
-function hit(tile, ball) {
+function hit(tile, ball, face) {
   if (tile.power) pickups.push({ ...tile.power, x: tile.x + tile.w / 2, y: tile.y + tile.h });
   tile.cleared = true;
+  if (tile.split) spawnSplitBalls(ball, face);
   score += 35;
   hud();
   for (let i = 0; i < 12; i++) {
@@ -222,6 +228,24 @@ function hit(tile, ball) {
   if (tiles.every(brick => brick.cleared)) {
     if (level === stages.length - 1) show('won', 'Stage cleared!', `Final score · ${score}`, 'Play again');
     else show('next', 'Stage cleared!', 'The next stage is ready.', 'Next stage');
+  }
+}
+
+function ballLimit() {
+  return runOptions.relaxed ? 9 : 5;
+}
+
+/** Spawn at the impact face and send both new balls out of the brick. */
+function spawnSplitBalls(ball, face) {
+  const slots = Math.max(0, ballLimit() - balls.length - spawnedBalls.length);
+  for (const spread of [-155, 155].slice(0, slots)) {
+    const horizontal = face === 'side';
+    spawnedBalls.push({
+      x: ball.x, y: ball.y,
+      vx: horizontal ? Math.sign(ball.vx) * 310 : spread,
+      vy: horizontal ? spread : Math.sign(ball.vy) * 310,
+      trail: [],
+    });
   }
 }
 
@@ -249,8 +273,7 @@ function updatePickups(dt) {
       else if (pickup.kind === 'multi') {
         // Launch from the paddle, where a clone cannot spawn inside a brick.
         const spread = runOptions.relaxed ? [-230, -110, 110, 230] : [-190, 190];
-        const limit = runOptions.relaxed ? 9 : 5;
-        const count = Math.min(spread.length, limit - balls.length);
+        const count = Math.min(spread.length, ballLimit() - balls.length);
         for (const vx of spread.slice(0, count)) {
           balls.push({ x: paddle.x, y: paddle.y - radius - 2, vx, vy: -310, trail: [] });
         }
@@ -297,6 +320,8 @@ function step(dt) {
     advanceBall(ball, dt, previousPaddleX);
     if (mode !== 'play') return;
   }
+  balls.push(...spawnedBalls);
+  spawnedBalls = [];
   balls = balls.filter(ball => ball.y <= height + radius);
   if (balls.length) return;
   pickups = [];
@@ -365,8 +390,8 @@ function advanceBall(ball, dt, previousPaddleX) {
   }
   const tile = closestBlock(ball, tiles, brick => !brick.cleared);
   if (tile) {
-    bounceOffBlock(ball, tile, lastX, lastY);
-    hit(tile, ball);
+    const face = bounceOffBlock(ball, tile, lastX, lastY);
+    hit(tile, ball, face);
   }
 }
 
@@ -390,9 +415,11 @@ function bounceOffBlock(ball, block, lastX, lastY) {
   if (lastY <= block.y - radius || lastY >= block.y + block.h + radius) {
     ball.y = lastY;
     ball.vy *= -1;
+    return 'top';
   } else {
     ball.x = lastX;
     ball.vx *= -1;
+    return 'side';
   }
 }
 
@@ -437,7 +464,12 @@ function draw() {
   ctx.drawImage(backdrop, 0, 0);
   shape(15.5, 15.5, width - 31, height - 31, 10, null, '#647f9e70');
   for (const tile of tiles) {
-    if (!tile.cleared) drawBlock(tile, tile.power ? powerBrickColor : brickColor);
+    if (tile.cleared) continue;
+    drawBlock(tile, tile.power ? powerBrickColor : brickColor);
+    if (tile.split) {
+      ctx.fillStyle = '#b4c9de';
+      ctx.fillRect(tile.x + tile.w / 2 - 2.5, tile.y + tile.h / 2 - 2.5, 5, 5);
+    }
   }
   for (const block of wallBlocks) {
     if (block.hp > 0) drawBlock(block, wallColor);
@@ -446,7 +478,7 @@ function draw() {
     shape(pickup.x - pickupRadius, pickup.y - pickupRadius,
       pickupRadius * 2, pickupRadius * 2, 8, pickup.color, '#0a121e');
     ctx.fillStyle = '#111c2a';
-    ctx.font = 'bold 15px system-ui';
+    ctx.font = 'bold 19px system-ui';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(pickup.symbol, pickup.x, pickup.y);
@@ -475,7 +507,7 @@ function draw() {
   shape(paddle.x - paddle.width / 2 + 7, paddle.y + 3, paddle.width - 14, 2, 1, '#c6d9ee9e');
   if (mode === 'serve') {
     ctx.fillStyle = '#dbe6f3';
-    ctx.font = 'bold 18px system-ui';
+    ctx.font = 'bold 24px system-ui';
     ctx.textAlign = 'center';
     ctx.fillText('Press Space or tap to launch', width / 2, paddle.y - 72);
   }

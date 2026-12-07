@@ -30,7 +30,7 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 
 ## Bricks and walls
 
-Ordinary and power-up bricks break in one hit. Every wall is one square thick. Each wall square takes three hits, and surviving wall squares do not block progression.
+All bricks break in one hit. Each of the nine brick clusters contains one split brick marked with a pale square. It sends two new balls away from the point of impact, up to the active-ball limit. Every wall is one square thick. Each wall square takes three hits, and surviving wall squares do not block progression.
 
 ## Power-ups
 
@@ -49,11 +49,11 @@ Each stage adds a different arrangement of destructible walls, from one barrier 
 
 ## Game settings
 
-Before starting a run, choose Classic or Dense brick layouts. Dense fills more slots and adds a seventh row to each stage. Relaxed difficulty increases the number of power-up bricks and raises the active-ball cap from five to nine, with four extra balls per multiball pickup. Keyboard paddle speed can be set to 650, 850, or 1050 canvas pixels per second. Restart stage returns to the settings screen.
+Before starting a run, choose Classic or Dense brick layouts. Dense fills the gaps and adds a row to each cluster. Relaxed difficulty increases the number of power-up bricks and raises the active-ball cap from five to nine, with four extra balls per multiball pickup. Keyboard paddle speed can be set to 650, 850, or 1050 canvas pixels per second. Restart run returns to the settings screen.
 
 ## Modify the game
 
-- Edit `stages` in `dist/game.js` to change the layouts. Use `1` for two touching bricks and `0` for a gap. The current layouts fit within thirty-two columns and six rows in Classic mode. Keep rows the same length so the layout stays centered. For larger layouts, review the available board space.
+- Edit `stages` in `dist/game.js` to change the cluster shapes. Use `1` for one brick and `0` for a gap. Check spacing between the nine clusters, the walls, and the paddle when changing their dimensions.
 - Edit `wallsByLevel` to place walls and `wallDurability` to set hits per wall square.
 - To tune difficulty, adjust the launch velocities in `launch()` or the paddle bounce angle and speed cap in `step()`.
 - Run `node --check dist/game.js` to check JavaScript syntax. For a browser smoke test, launch a ball, clear a brick in one hit, then hit a wall square three times and check that a gap opens.
