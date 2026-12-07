@@ -18,7 +18,7 @@ const powerUps = [
 ];
 const powerBrickColor = '#7893a9';
 const powerDuration = 12;
-const pickupRadius = 15;
+const pickupRadius = 26;
 const maxLives = 8;
 const settings = {
   stage: byId('stage-choice'),
@@ -31,7 +31,8 @@ const brickBands = ['#466a90', '#557a99', '#567f87', '#665e8b'];
 const brickSize = 52 / 3;
 const wallSize = 14;
 const wallDurability = 3;
-const wallColor = '#778699';
+const wallColor = '#78899d';
+const breakableWallColor = '#c99462';
 const collisionBand = 32;
 const cleanupDelay = 8;
 const maxAimAssist = Math.PI / 15;
@@ -333,7 +334,11 @@ function buildWalls(paths) {
   const addBlock = (column, row) => {
     const x = width / 2 - 518 + column * wallSize;
     const y = 28 + row * wallSize;
-    blocks.set(column + ',' + row, { x, y, w: wallSize, h: wallSize, hp, maxHp: hp });
+    // Short gate sections are breakable. The rest of the shell stays solid.
+    const gateStart = 18 + (level % 3) * 5;
+    const breakable = (row === 3 && column >= gateStart && column < gateStart + 4) ||
+      (row >= 12 && row <= 15 && (column < 8 || column > 68));
+    blocks.set(column + ',' + row, { x, y, w: wallSize, h: wallSize, hp, maxHp: hp, breakable });
   };
   for (const path of paths) {
     let [column, row] = path[0];
@@ -393,7 +398,12 @@ function fillStage() {
   sideRoute = makeSideRoute(stage.sideRoute, left, columns);
   routePreviewShown = false;
   routePreviewUntil = 0;
-  wallBlocks = buildWalls(stage.walls).filter(wall => !sideRoute || !blocksSideRoute(wall, sideRoute));
+  // The cap links the shoulders into a shell while leaving the underside open.
+  const leftShoulder = level === 0 ? -2 : 2 + level % 3;
+  const rightShoulder = level === 0 ? 77 : 75 - level % 3;
+  const shell = [[leftShoulder, 13], [leftShoulder, 7], [leftShoulder + 6, 3],
+    [rightShoulder - 6, 3], [rightShoulder, 7], [rightShoulder, 13]];
+  wallBlocks = buildWalls([...stage.walls, shell]).filter(wall => !sideRoute || !blocksSideRoute(wall, sideRoute));
   if (sideRoute) addChannelWalls(sideRoute);
   const grid = Array.from({ length: rowCount }, () => Array(columns));
   tiles = [];
@@ -506,7 +516,7 @@ function addChannelWalls(route) {
   for (const [x, length] of [[outer, 18], [inner, 14]]) {
     for (let i = 0; i < length; i++) {
       const y = route.railY + 28 + wallSize * i;
-      wallBlocks.push({ x, y, w: wallSize, h: wallSize, hp, maxHp: hp });
+      wallBlocks.push({ x, y, w: wallSize, h: wallSize, hp, maxHp: hp, breakable: x === inner && i >= 9 });
     }
   }
 }
@@ -919,7 +929,7 @@ function advanceBall(ball, dt, previousPaddleX) {
   const wall = closestBlock(ball, wallBandsByY[band] ?? [], block => block.hp > 0);
   if (wall) {
     bounceOffWall(ball, wall, lastX, lastY);
-    wall.hp--;
+    if (wall.breakable) wall.hp--;
     return;
   }
   const tile = closestBlock(ball, brickBandsByY[band] ?? [], brick => !brick.cleared);
@@ -1043,7 +1053,11 @@ function drawBlock(block, color) {
 }
 
 function drawWall(block) {
-  drawBlock(block, preferences.contrast ? '#e0e8ed' : wallColor);
+  const color = block.breakable
+    ? (preferences.contrast ? '#ffd39d' : breakableWallColor)
+    : (preferences.contrast ? '#cbd9e8' : wallColor);
+  drawBlock(block, color);
+  if (!block.breakable) return;
   const { x, y } = block;
   if (preferences.contrast || block.hp < block.maxHp) {
     ctx.strokeStyle = preferences.contrast ? '#152132' : '#344454';
@@ -1134,7 +1148,7 @@ function draw() {
     shape(pickup.x - pickupRadius, pickup.y - pickupRadius,
       pickupRadius * 2, pickupRadius * 2, 8, pickup.color, '#0a121e');
     ctx.fillStyle = '#111c2a';
-    ctx.font = 'bold 19px system-ui';
+    ctx.font = 'bold 38px system-ui';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(pickup.symbol, pickup.x, pickup.y);

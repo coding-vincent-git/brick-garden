@@ -1,6 +1,6 @@
 # Void Breaker
 
-Void Breaker is a browser arcade game with ten freely selectable stages. Play a single stage or choose Campaign to play all ten in order. Each brick takes one hit. Wall squares take two hits in the first four stages and in Relaxed mode, or three hits otherwise.
+Void Breaker is a browser arcade game with ten freely selectable stages. Play a single stage or choose Campaign to play all ten in order. Each brick takes one hit. Amber wall squares take two hits in the first four stages and in Relaxed mode, or three hits otherwise. Blue-gray steel walls are solid.
 
 ## Run locally
 
@@ -53,7 +53,7 @@ Light blue-gray bricks release a pickup on their first hit. Its symbol identifie
 
 Catching another pickup of the same timed type refreshes that effect. Pause freezes the timers. Lose a reserve ball only when all balls in play have fallen. A new stage resets timed effects and keeps any remaining reserves.
 
-Each stage has an original silhouette, with shapes inspired by islands, ridges, pools, and channels. Destructible flanking walls follow the upper edges of the brick banks and leave the return area open. A bounce from the underside of a wall is capped at the stage's starting speed, and downward wall returns aimed at an edge can turn inward by up to 12 degrees. Falling pickups pass through walls. Serve angles, paddle returns, and newly split balls are limited to 46 degrees from vertical.
+Each stage has an original silhouette, with shapes inspired by islands, ridges, pools, and channels. A steel shell wraps the top and shoulders of the bank, and amber gate sections can be broken to open shortcuts. A bounce from the underside of a wall is capped at the stage's starting speed, and downward wall returns aimed at an edge can turn inward by up to 12 degrees. Falling pickups pass through walls. Serve angles, paddle returns, and newly split balls are limited to 46 degrees from vertical.
 
 Drift Islands, Crescent Reach, and Soft Arch have a vertical corridor bounded by two breakable walls. Its overhead route is previewed briefly before the first serve. Use Align with side lane before serving, then send the ball straight up. At the top, the route carries it across horizontally and drops it vertically onto a split brick behind the bank. Dragging on touchscreens repositions the paddle while serving, and a tap launches from the current position.
 
