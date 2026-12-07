@@ -34,7 +34,7 @@ const wallDurability = 3;
 const wallColor = '#78899d';
 const breakableWallColor = '#c99462';
 const collisionBand = 32;
-const cleanupDelay = 8;
+const cleanupDelay = 6;
 const maxAimAssist = Math.PI / 15;
 const maxAngleDegrees = 46;
 const maxBallAngle = maxAngleDegrees * Math.PI / 180;
@@ -114,7 +114,7 @@ const campaignStageCount = stages.length;
 // For the seven columns, repeat the unobscured pattern behind the overlay.
 const playerLayouts = [
   {
-    name: 'Pink Workshop', columns: 50, rows: 50, rank: 4, serveColumn: 13.5,
+    name: 'Pink Workshop', columns: 50, rows: 50, rank: 0, serveColumn: 13.5,
     cell(column, row) {
       if (column === 0 || column === 49) return 'steel';
       if (row === 49) return column >= 12 && column <= 15 ? null : 'gate';
@@ -131,7 +131,7 @@ const playerLayouts = [
     },
   },
   {
-    name: 'Green Switchback', columns: 91, rows: 62, rank: 5,
+    name: 'Green Switchback', columns: 91, rows: 62, rank: 2,
     cell(column, row) {
       const x = 4 + (column + .5) * 2.9;
       const y = 38 + (row + .5) * 2.9;
@@ -150,7 +150,7 @@ const playerLayouts = [
     },
   },
   {
-    name: 'Five Green Shelves', columns: 161, rows: 55, rank: 4,
+    name: 'Five Green Shelves', columns: 161, rows: 55, rank: 6, fractureRadius: 1,
     cell(column, row) {
       const x = 18 + (column + .5) * 3.5;
       const y = 21 + (row + .5) * 3.5;
@@ -162,7 +162,7 @@ const playerLayouts = [
     },
   },
   {
-    name: 'Scarlet T-Corridor', columns: 100, rows: 100, rank: 5, serveColumn: 15,
+    name: 'Scarlet T-Corridor', columns: 100, rows: 100, rank: 9, fractureRadius: 1, serveColumn: 15,
     cell(column, row) {
       const x = 10 + (column + .5) * 3.93;
       const y = 20 + (row + .5) * 3.93;
@@ -244,6 +244,7 @@ let spawnedBalls;
 let elapsed, recordKey, bestTime, audioContext;
 let stageStart, aimAngle, remainingBricks;
 let stageArtInvalid = true;
+let stageGrid, drillHits, fractureRadius, stageBrickCount;
 const dirtyBricks = new Set();
 const dirtyWalls = new Set();
 let frameDirty = true;
@@ -545,6 +546,12 @@ function fillStage() {
     buildWalls([...stage.walls, shell]).filter(wall => !sideRoute || !blocksSideRoute(wall, sideRoute));
   if (sideRoute) addChannelWalls(sideRoute);
   const grid = Array.from({ length: rowCount }, () => Array(columns));
+  stageGrid = grid;
+  // Give early stages a longer drill. Scale its reach sublinearly with
+  // density so a compact bank can still survive more than one good return.
+  const rank = stage.rank ?? level;
+  drillHits = Math.min(11, Math.round(5 * Math.sqrt(brickSize / cellSize)) + Number(rank < 3));
+  fractureRadius = stage.fractureRadius ?? Math.max(1, Math.min(2, Math.round(brickSize / cellSize) - 1));
   stageArtInvalid = true;
   dirtyBricks.clear();
   dirtyWalls.clear();
@@ -590,7 +597,7 @@ function fillStage() {
   // Stagger split bricks across the interior instead of lining them up at the edge.
   const isInterior = ({ row, column }) => Boolean(grid[row - 1]?.[column] &&
     grid[row + 1]?.[column] && grid[row][column - 1] && grid[row][column + 1]);
-  const splitSpacing = runOptions.relaxed ? 3 : 4;
+  const splitSpacing = runOptions.relaxed ? 3 : rank < 3 ? 4 : 5;
   for (const tile of tiles) {
     if (tile.row % 2 === 1 && (tile.column + Math.floor(tile.row / 2) + level) % splitSpacing === 0 &&
         isInterior(tile)) tile.split = true;
@@ -606,6 +613,9 @@ function fillStage() {
     return undefined;
   };
   const starter = findStarterBrick(findRelay) ?? findStarterBrick();
+  const entranceX = stage.serveColumn === undefined ? width / 2 : left + stage.serveColumn * cellSize;
+  const openingGate = stage.reference && !starter ? findOpeningGate(entranceX) : undefined;
+  if (openingGate) openingGate.starter = true;
   if (starter) {
     starter.split = true;
     starter.starter = true;
@@ -628,8 +638,8 @@ function fillStage() {
   time = 0;
   stageStart = elapsed;
   lastCleanupProgress = elapsed;
-  remainingBricks = tiles.length;
-  aimAngle = starter || stage.serveColumn !== undefined ? 0 : level % 2 ? -26 : 26;
+  remainingBricks = stageBrickCount = tiles.length;
+  aimAngle = starter || openingGate || stage.serveColumn !== undefined ? 0 : level % 2 ? -26 : 26;
   particles = [];
   pickups = [];
   spawnedBalls = [];
@@ -637,11 +647,21 @@ function fillStage() {
   wideUntil = noticeUntil = 0;
   pickupNotice = '';
   paddle.width = paddleWidth;
-  paddle.x = starter ? starter.x + starter.w / 2 :
-    stage.serveColumn === undefined ? width / 2 : left + stage.serveColumn * cellSize;
+  paddle.x = openingGate ? openingGate.x + openingGate.w / 2 : starter ? starter.x + starter.w / 2 : entranceX;
   dockBall();
   hud();
   updatePowerStatus();
+}
+
+/** Find a launch-aligned gate with no solid wall in front of it. */
+function findOpeningGate(entranceX) {
+  const candidates = wallBlocks.filter(wall => wall.breakable);
+  candidates.sort((a, b) => Math.abs(a.x + a.w / 2 - entranceX) - Math.abs(b.x + b.w / 2 - entranceX) || b.y - a.y);
+  return candidates.find(wall => {
+    const centerX = wall.x + wall.w / 2;
+    return !wallBlocks.some(other => other.y > wall.y + .01 &&
+      centerX > other.x - radius && centerX < other.x + other.w + radius);
+  });
 }
 
 /** Define a vertical entry, a horizontal overhead rail, and a rear exit. */
@@ -693,7 +713,8 @@ function reset() {
   }
   fillStage();
   show('intro', selection === 'campaign' ? 'All 10 stages' : stages[level].name,
-    'Clear the bricks. Hit wall segments repeatedly to open a path.', 'Play game');
+    wallBlocks.some(wall => wall.starter) ? 'Serve toward the gold gate to open a path and release three balls.' :
+      'Clear the bricks. Break gates to open shortcuts.', 'Play game');
 }
 
 function launch() {
@@ -873,16 +894,11 @@ window.addEventListener('blur', () => {
 
 /** Break a brick immediately and release its pickup, if it has one. */
 function hit(tile, ball, face) {
-  if (tile.power) pickups.push({ ...tile.power, x: tile.x + tile.w / 2, y: tile.y + tile.h });
-  tile.cleared = true;
-  dirtyBricks.add(tile);
-  lastCleanupProgress = elapsed;
-  remainingBricks--;
-  if (remainingBricks === 8) stageArtInvalid = true;
+  clearTile(tile);
+  if (ball.chainHits > 0 && fractureRadius) fractureAround(tile);
   playBrickSound();
   if (tile.split) spawnSplitBalls(tile, ball, face);
   if (tile.rescue) rescueReady = true;
-  score += 35;
   hud();
   const burst = Math.min(balls.length >= 8 ? 3 : 12, 180 - particles.length);
   for (let i = 0; i < burst; i++) {
@@ -894,6 +910,29 @@ function hit(tile, ball, face) {
     });
   }
   if (remainingBricks === 0) finishStage();
+}
+
+function clearTile(tile) {
+  if (tile.power) pickups.push({ ...tile.power, x: tile.x + tile.w / 2, y: tile.y + tile.h });
+  tile.cleared = true;
+  dirtyBricks.add(tile);
+  lastCleanupProgress = elapsed;
+  remainingBricks--;
+  if (remainingBricks === 8) stageArtInvalid = true;
+  score += 35;
+}
+
+/** Clear neighboring plain cells in a compact diamond around a drill hit. */
+function fractureAround(tile) {
+  for (let dy = -fractureRadius; dy <= fractureRadius; dy++) {
+    const reach = fractureRadius - Math.abs(dy);
+    for (let dx = -reach; dx <= reach; dx++) {
+      const neighbor = stageGrid[tile.row + dy]?.[tile.column + dx];
+      if (neighbor && !neighbor.cleared && !neighbor.split && !neighbor.rescue && !neighbor.power) {
+        clearTile(neighbor);
+      }
+    }
+  }
 }
 
 function ballLimit() {
@@ -917,7 +956,7 @@ function spawnSplitBalls(tile, ball, face) {
     spawnedBalls.push({
       x: tile.x + tile.w / 2, y: tile.y + tile.h / 2,
       vx: Math.sin(heading) * speed, vy: (Math.sin(angle) > 0 ? 1 : -1) * Math.cos(heading) * speed,
-      trail: [], chainHits: index === 0 ? 4 : 0,
+      trail: [], chainHits: index === 0 ? drillHits : 0,
     });
   }
 }
@@ -933,6 +972,7 @@ function updatePowerStatus() {
     rescueReady && 'Rescue ready',
     mode === 'play' && balls.length > 1 && `${balls.length} in play`,
     noticeUntil > time && pickupNotice,
+    mode === 'play' && cleanupReady() && 'Aim assist ready',
   ].filter(Boolean).join(' / ');
   const status = byId('powers');
   const label = active || 'No active effects';
@@ -1073,6 +1113,7 @@ function advanceBall(ball, dt, previousPaddleX) {
     const offset = Math.max(-1, Math.min(1, contact / (paddle.width / 2)));
     const naturalAngle = Math.abs(offset) < .08 ? (ball.vx < 0 ? -.08 : .08) : offset * maxBallAngle;
     const angle = clampBallAngle(cleanupAngle(ball.x, naturalAngle));
+    ball.cleanupShot = cleanupReady();
     const speed = Math.min(stageBallSpeed() + 105, Math.hypot(ball.vx, ball.vy) + 5);
     ball.y = paddle.y - radius;
     ball.vx = Math.sin(angle) * speed;
@@ -1092,29 +1133,66 @@ function advanceBall(ball, dt, previousPaddleX) {
   const column = Math.floor(ball.x / collisionBand);
   const wall = closestBlock(ball, wallBuckets[band]?.[column] ?? [], block => block.hp > 0);
   if (wall) {
-    bounceOffWall(ball, wall, lastX, lastY);
-    if (wall.breakable) {
-      wall.hp--;
-      dirtyWalls.add(wall);
+    if (wall.starter) {
+      openStarterGate(wall, ball, lastX, lastY);
+      return;
     }
+    if (wall.breakable) damageGate(wall, ball);
+    ball.cleanupShot = false;
+    bounceOffWall(ball, wall, lastX, lastY);
     return;
   }
   const tile = closestBlock(ball, brickBuckets[band]?.[column] ?? [], brick => !brick.cleared);
   if (tile) {
+    ball.cleanupShot = false;
     if (tile.split && balls.length + spawnedBalls.length >= ballLimit()) {
       // At the cap, keep the chain moving by giving the incoming ball the drill.
-      ball.chainHits = 4;
+      ball.chainHits = drillHits;
       hit(tile, ball);
       return;
     }
     if (!tile.split && ball.chainHits > 0) {
-      ball.chainHits--;
       hit(tile, ball);
+      ball.chainHits--;
       return;
     }
     const face = bounceOffBlock(ball, tile, lastX, lastY);
     hit(tile, ball, face);
   }
+}
+
+/** A ball can chip adjacent gate cells where its footprint overlaps them. */
+function damageGate(wall, ball) {
+  const damage = ball.cleanupShot ? 2 : 1;
+  wall.hp = Math.max(0, wall.hp - damage);
+  dirtyWalls.add(wall);
+  if (wall.w >= radius * 2) return;
+  const row = Math.floor(ball.y / collisionBand);
+  const column = Math.floor(ball.x / collisionBand);
+  for (const neighbor of wallBuckets[row]?.[column] ?? []) {
+    if (neighbor === wall || neighbor.starter || !neighbor.breakable || neighbor.hp <= 0) continue;
+    const dx = Math.max(neighbor.x - ball.x, ball.x - neighbor.x - neighbor.w, 0);
+    const dy = Math.max(neighbor.y - ball.y, ball.y - neighbor.y - neighbor.h, 0);
+    if (dx * dx + dy * dy > radius * radius) continue;
+    neighbor.hp = Math.max(0, neighbor.hp - damage);
+    dirtyWalls.add(neighbor);
+  }
+}
+
+/** Open a gap a ball can fit through and split on the highlighted gate. */
+function openStarterGate(wall, ball, lastX, lastY) {
+  const x = wall.x + wall.w / 2;
+  const y = wall.y + wall.h / 2;
+  for (const neighbor of wallBlocks) {
+    if (neighbor.breakable && Math.abs(neighbor.x + neighbor.w / 2 - x) < radius * 2.5 &&
+        Math.abs(neighbor.y + neighbor.h / 2 - y) < radius * 2.5) {
+      neighbor.hp = 0;
+      dirtyWalls.add(neighbor);
+    }
+  }
+  const face = bounceOffBlock(ball, wall, lastX, lastY);
+  playBrickSound();
+  spawnSplitBalls(wall, ball, face);
 }
 
 /** Soften downward wall returns and steer edge-bound paths slightly inward. */
@@ -1134,24 +1212,51 @@ function bounceOffWall(ball, wall, lastX, lastY) {
   ball.vy = Math.cos(heading) * returnSpeed;
 }
 
-/** Preserve the player's bounce angle while nudging it toward a late target. */
+function cleanupReady() {
+  const threshold = Math.max(6, Math.min(50, Math.ceil(stageBrickCount * .045)));
+  return remainingBricks <= threshold && elapsed - lastCleanupProgress >= cleanupDelay;
+}
+
+/** Nudge late returns toward direct or single-bank shots that avoid steel. */
 function cleanupAngle(x, angle) {
-  if (remainingBricks > 6 || elapsed - lastCleanupProgress < cleanupDelay) return angle;
+  if (!cleanupReady()) return angle;
+  const launchY = paddle.y - radius;
+  const leftEdge = 16 + radius;
+  const rightEdge = width - leftEdge;
+  const assist = elapsed - lastCleanupProgress >= cleanupDelay * 3 ? Math.PI / 8 : maxAimAssist;
   let bestAngle = angle;
-  let bestDistance = Infinity;
+  let bestCost = Infinity;
   for (const tile of tiles) {
     if (tile.cleared) continue;
-    const dx = tile.x + tile.w / 2 - x;
-    const dy = paddle.y - radius - (tile.y + tile.h / 2);
-    const target = Math.atan2(dx, dy);
-    const distance = Math.abs(target - angle);
-    if (distance < bestDistance) {
-      bestDistance = distance;
+    const targetX = tile.x + tile.w / 2;
+    const targetY = tile.y + tile.h / 2;
+    for (const edge of [null, leftEdge, rightEdge]) {
+      const virtualX = edge === null ? targetX : 2 * edge - targetX;
+      const slope = (virtualX - x) / (launchY - targetY);
+      const target = Math.atan(slope);
+      const cost = Math.abs(target - angle) + (edge === null ? 0 : .04);
+      if (Math.abs(target) > maxBallAngle || cost >= bestCost) continue;
+      const bankY = edge === null ? targetY : launchY - (edge - x) / slope;
+      if (wallBlocks.some(wall => {
+        if (wall.breakable || wall.hp <= 0) return false;
+        return crossesSteel(wall, x, launchY, slope, bankY) ||
+          (edge !== null && crossesSteel(wall, edge, bankY, -slope, targetY));
+      })) continue;
+      bestCost = cost;
       bestAngle = target;
     }
   }
-  lastCleanupProgress = elapsed;
-  return angle + Math.max(-maxAimAssist, Math.min(maxAimAssist, bestAngle - angle));
+  return angle + Math.max(-assist, Math.min(assist, bestAngle - angle));
+}
+
+function crossesSteel(wall, x, startY, slope, targetY) {
+  const bottom = Math.min(startY, wall.y + wall.h + radius);
+  const top = Math.max(targetY, wall.y - radius);
+  if (top >= bottom) return false;
+  const atTop = x + (startY - top) * slope;
+  const atBottom = x + (startY - bottom) * slope;
+  return Math.max(atTop, atBottom) > wall.x - radius &&
+    Math.min(atTop, atBottom) < wall.x + wall.w + radius;
 }
 
 /** At a seam, hit the square nearest to the ball rather than the first in the row. */
@@ -1237,7 +1342,7 @@ function paintWall(block, bounds) {
   const color = !preferences.contrast && block.referenceColor ? block.referenceColor : block.breakable
     ? (preferences.contrast ? '#ffd39d' : breakableWallColor)
     : (preferences.contrast ? '#cbd9e8' : wallColor);
-  drawBlock(bounds, color, wallContext);
+  drawBlock(bounds, block.starter ? '#f2d594' : color, wallContext);
   const [x, y, w, h] = bounds;
   if (!block.breakable || w < 3 || h < 3 || (block.hp === block.maxHp && !preferences.contrast)) return;
   wallContext.fillStyle = preferences.contrast ? '#152132' : '#344454';

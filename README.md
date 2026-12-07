@@ -36,11 +36,11 @@ The playfield fits the available browser width and height while preserving its 8
 
 The timer counts only while balls are in play. Waiting to launch, pausing, and reading the stage-clear screen do not add time. Each completed stage displays its time and difference from its previous best. Stage and full-run records use local browser storage for the selected layout, difficulty, and keyboard paddle speed.
 
-All bricks break in one hit. Split bricks, marked with pale squares, appear along the lower edge and every other row inside dense parts of a bank. They spawn up to three balls directly at the broken brick. One ball continues into the bank and can pass through four ordinary bricks before it bounces again. At the active-ball cap, the incoming ball gets the same four-brick drill. The last eight bricks are outlined. Wall squares show cracks as they weaken. Surviving wall squares do not block progression.
+All bricks break in one hit. Split bricks, marked with pale squares, appear along the lower edge and every other row inside dense parts of a bank. They spawn up to three balls directly at the broken brick. One ball drills into the bank and fractures nearby plain bricks. Drill depth and fracture radius account for the bank’s cell size. At the active-ball cap, the incoming ball gets the same drill. The last eight bricks are outlined. Wall squares show cracks as they weaken. Surviving wall squares do not block progression.
 
-The starting paddle is aligned with an outlined split brick through a clear lane. Where the bank is deep enough, a second split sits directly behind it to start a chain. When six or fewer bricks remain and eight seconds pass without a brick hit, the next paddle bounce can turn up to 12 degrees toward a remaining brick. The effect requires a successful paddle return.
+The starting paddle lines up with a split brick or a gold starter gate. A split brick can have a second split behind it. The starter gate opens a ball-sized gap and releases three balls on impact. When the stage is down to its final few percent and six seconds pass without a brick hit, a successful paddle return can steer slightly toward a brick. It considers direct and single-bank routes around steel and can chip a breakable gate more effectively.
 
-Collision checks use spatial buckets to limit the number of blocks tested per ball. A cached canvas layer redraws only damaged brick areas. At eight active balls, trails, particles, and simultaneous impact sounds are reduced while the physics step stays the same.
+Collision checks use spatial buckets to limit the number of blocks tested per ball. The brick and wall layers snap their edges to the display’s device pixels. Damaged cells update those caches independently, and the collision world stays at 1440 × 900. At eight active balls, trails, particles, and simultaneous impact sounds are reduced while the physics step stays the same.
 
 ## Power-ups
 
@@ -63,7 +63,7 @@ Standard launches span 390–480 canvas pixels per second. Relaxed launches span
 
 ## Game settings
 
-Choose any stage before starting a run. Open Game settings to choose Standard or Dense. Dense adds a row to each cluster. Relaxed mode has more power-up bricks, a slower launch, and seven reserve balls. The active-ball cap is ten in Standard and sixteen in Relaxed. Keyboard paddle speed can be set to 650, 850, or 1050 canvas pixels per second. Single stages and Campaign have separate records.
+Choose any stage before starting a run. Open Game settings to choose Standard or Dense. Dense adds a row to each cluster. Relaxed mode has more power-up bricks, a slower launch, and seven reserve balls. The active-ball cap is thirteen in Standard and nineteen in Relaxed. Keyboard paddle speed can be set to 650, 850, or 1050 canvas pixels per second. Single stages and Campaign have separate records.
 
 High contrast adds stronger ball and brick outlines and a visible pattern on intact wall squares. Sound volume and mute control the synthesized brick sound. These three preferences can be changed during play and are saved locally.
 
@@ -73,3 +73,7 @@ High contrast adds stronger ball and brick outlines and a visible pattern on int
 - Edit each stage's `walls` list to change its wall paths. The path points use wall-grid coordinates. The layout generator clears bricks from each path and its adjacent clearance.
 - To tune difficulty, adjust the launch velocities in `launch()` or the paddle bounce angle and speed cap in `step()`.
 - Run `node --check dist/game.js` to check JavaScript syntax. For a browser smoke test, launch a ball, clear a brick in one hit, then break a wall square and check that a gap opens.
+
+## Compare stage pacing
+
+Run `node tools/pace-check.mjs --verify` to simulate three fixed-seed runs per stage in Standard mode. The same controller launches and moves the paddle in each category. The table reports first contact, first multiball, time to half the bricks, progress, and clears within 150 seconds. Optional source path arguments let you compare another revision. The fixture measures pacing and catches physics regressions. Assess feel and input usability in the browser.

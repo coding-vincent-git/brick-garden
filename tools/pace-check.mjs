@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createContext, runInContext } from 'node:vm';
+
+const args = process.argv.slice(2);
+const source = readFileSync(args.find(arg => !arg.startsWith('--')) ?? new URL('../dist/game.js', import.meta.url), 'utf8');
+const elements = new Map();
+const paint = new Proxy({}, { get: () => () => paint });
+const element = () => ({
+  value: '', width: 1440, height: 900, firstChild: {},
+  classList: { toggle() {} },
+  getContext: () => paint,
+  closest: () => ({ dataset: {} }),
+  addEventListener() {}, append() {}, replaceChildren() {}, setAttribute() {},
+});
+const byId = id => {
+  if (!elements.has(id)) elements.set(id, element());
+  return elements.get(id);
+};
+
+const context = createContext({
+  document: {
+    activeElement: null, documentElement: element(), getElementById: byId,
+    createElement: element, createTextNode: () => ({}),
+    querySelector: () => byId('field'), querySelectorAll: () => [],
+  },
+  window: { addEventListener() {}, localStorage: { getItem: () => null, setItem() {} } },
+  HTMLButtonElement: class {},
+  ResizeObserver: class { observe() {} },
+  requestAnimationFrame() {},
+});
+
+// Drive the production simulation with seeded randomness and identical control
+// logic for both categories. The controller is a comparison fixture, not a player.
+const results = runInContext(source + `
+  Math.random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  let seed;
+  const median = values => values.sort((a, b) => a - b)[Math.floor(values.length / 2)];
+  stages.map((stage, index) => {
+    const samples = [71, 412, 883].map(run => {
+      seed = run;
+      populateStageChoices(Boolean(stage.classic));
+      settings.stage.value = String(index);
+      reset();
+      const initial = remainingBricks;
+      let firstHit, firstSplit, half, lastSix;
+      let peak = 1;
+      let steerTo = paddle.x;
+      let serves = 0;
+      const dt = 1 / 240;
+      for (let tick = 0; tick < 240 * 150 && (mode === 'intro' || mode === 'serve' || mode === 'play'); tick++) {
+        if (mode === 'intro') act();
+        if (mode === 'serve') {
+          if (serves++) {
+            const target = tiles.filter(tile => !tile.cleared)
+              .sort((a, b) => b.y - a.y)[0];
+            if (target) move(target.x + target.w / 2);
+            aimAngle = 0;
+          }
+          act();
+        }
+        if (tick % 12 === 0) {
+          const threat = balls.filter(ball => ball.vy > 0 && ball.y < paddle.y - radius)
+            .sort((a, b) => (paddle.y - a.y) / a.vy - (paddle.y - b.y) / b.vy)[0];
+          if (threat) {
+            const minX = 16 + radius;
+            const span = width - 2 * minX;
+            const arrival = threat.x + (paddle.y - radius - threat.y) * threat.vx / threat.vy;
+            const folded = ((arrival - minX) % (2 * span) + 2 * span) % (2 * span);
+            const center = minX + Math.min(folded, 2 * span - folded);
+            steerTo = center + .74 * paddleWidth / 2 * Math.sin(elapsed * 1.73 + run);
+          }
+        }
+        move(paddle.x + Math.max(-850 * dt, Math.min(850 * dt, steerTo - paddle.x)));
+        step(dt);
+        if (remainingBricks < initial) firstHit ??= elapsed;
+        if (balls.length > 1) firstSplit ??= elapsed;
+        if (remainingBricks <= initial / 2) half ??= elapsed;
+        if (remainingBricks <= 6) lastSix ??= elapsed;
+        peak = Math.max(peak, balls.length);
+      }
+      return { initial, firstHit, firstSplit, half, peak, clear: mode === 'won' ? elapsed : undefined,
+        lastSix, percent: (initial - remainingBricks) * 100 / initial };
+    });
+    const summarize = key => {
+      const values = samples.map(sample => sample[key] ?? Infinity);
+      const value = median(values);
+      return Number.isFinite(value) ? Math.round(value * 10) / 10 : '—';
+    };
+    return {
+      stage: stage.name, group: stage.classic ? 'Classic' : 'Original', rank: stage.rank ?? index,
+      bricks: samples[0].initial, hit: summarize('firstHit'), multiball: summarize('firstSplit'),
+      half: summarize('half'), sixLeft: summarize('lastSix'), clear: summarize('clear'),
+      peak: summarize('peak'), percent: summarize('percent'),
+      clears: samples.filter(sample => sample.clear !== undefined).length,
+    };
+  });
+`, context);
+console.table(results);
+
+if (args.includes('--verify')) {
+  const group = name => results.filter(row => row.group === name);
+  const original = group('Original');
+  const classic = group('Classic');
+  assert.equal(original.length, 10);
+  assert.equal(classic.length, 5);
+  for (const stages of [original, classic]) {
+    assert.ok(stages.every((stage, i) => i === 0 || stage.rank > stages[i - 1].rank));
+    for (const stage of stages) {
+      assert.ok(Number.isFinite(stage.multiball) && stage.multiball < 3, stage.stage + ' opening split');
+      assert.ok(stage.percent >= 95, stage.stage + ' progress at 150 seconds');
+    }
+  }
+  const medianHalf = stages => stages.map(row => row.half).sort((a, b) => a - b)[Math.floor(stages.length / 2)];
+  assert.ok(Math.abs(medianHalf(original) - medianHalf(classic)) <= 4, 'Category midpoint pacing');
+}
