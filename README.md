@@ -2,6 +2,8 @@
 
 Void Breaker is a browser arcade game with 15 freely selectable stages. Pick Original or Classic above the stage menu. Classic contains the five player-authored layouts. Each category offers a campaign that plays its own stages in order, with separate best times for the ten-stage Original and five-stage Classic campaigns. Bricks take one hit, gate sections can be broken, and steel walls stay solid.
 
+See the [Project Guide](PROJECT.md) for the full stage catalog, gameplay rules, engine architecture, and deployment workflow.
+
 ## Run locally
 
 Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, CSS, and JavaScript and has no dependencies or build step.
