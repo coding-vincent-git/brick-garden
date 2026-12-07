@@ -206,7 +206,7 @@ function saveRecord(key, seconds) {
 
 function loadBestTime() {
   // Keep times on the revised course separate from the previous layout.
-  recordKey = `void-breaker:best:contour-course:${runOptions.stage}:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
+  recordKey = `void-breaker:best:chain-splits:${runOptions.stage}:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
   bestTime = readRecord(recordKey);
   bestDisplay.textContent = bestTime === undefined ? '—' : formatTime(bestTime);
 }
@@ -348,7 +348,7 @@ function indexBlocks(blocks) {
 }
 
 /** Pick a paddle-facing brick with a clear vertical path from the serve line. */
-function findStarterBrick() {
+function findStarterBrick(canChain = () => true) {
   const candidates = [...tiles].sort((a, b) => b.y - a.y ||
     Math.abs(a.x + a.w / 2 - width / 2) - Math.abs(b.x + b.w / 2 - width / 2));
   const launchY = paddle.y - radius - 2;
@@ -357,7 +357,8 @@ function findStarterBrick() {
     const bottom = tile.y + tile.h;
     const blocksPath = block => block.y < launchY && block.y + block.h > bottom &&
       x > block.x - radius && x < block.x + block.w + radius;
-    return !wallBlocks.some(blocksPath) && !tiles.some(block => block !== tile && blocksPath(block));
+    return canChain(tile) && !wallBlocks.some(blocksPath) &&
+      !tiles.some(block => block !== tile && blocksPath(block));
   });
 }
 
@@ -370,6 +371,7 @@ function fillStage() {
   const top = 54;
   const wallClearance = radius + 4;
   wallBlocks = buildWalls(stage.walls);
+  const grid = Array.from({ length: rowCount }, () => Array(columns));
   tiles = [];
   for (let row = 0; row < rowCount; row++) {
     for (let column = 0; column < columns; column++) {
@@ -381,10 +383,12 @@ function fillStage() {
       if (wallBlocks.some(wall => x - wallClearance < wall.x + wall.w &&
           x + brickSize + wallClearance > wall.x && y - wallClearance < wall.y + wall.h &&
           y + brickSize + wallClearance > wall.y)) continue;
-      tiles.push({
-        x, y, w: brickSize, h: brickSize, cleared: false,
+      const tile = {
+        x, y, row, column, w: brickSize, h: brickSize, cleared: false,
         color: brickBands[(Math.floor((row + 2 * Math.sin(u * 4)) / 3) + level + brickBands.length) % brickBands.length],
-      });
+      };
+      grid[row][column] = tile;
+      tiles.push(tile);
     }
   }
   // Place split bricks at the lower edge along several lanes across the field.
@@ -393,12 +397,31 @@ function fillStage() {
     const tile = tiles.findLast(brick => brick.x === x);
     if (tile) tile.split = true;
   }
+  // Stagger split bricks across the interior instead of lining them up at the edge.
+  const isInterior = ({ row, column }) => Boolean(grid[row - 1]?.[column] &&
+    grid[row + 1]?.[column] && grid[row][column - 1] && grid[row][column + 1]);
+  const splitSpacing = runOptions.relaxed ? 3 : 4;
+  for (const tile of tiles) {
+    if (tile.row % 3 === 1 && (tile.column + Math.floor(tile.row / 3) * 2 + level) % splitSpacing === 0 &&
+        isInterior(tile)) tile.split = true;
+  }
   brickBandsByY = indexBlocks(tiles);
   wallBandsByY = indexBlocks(wallBlocks);
-  const starter = findStarterBrick();
+  const findRelay = starter => {
+    for (let step = 1; step <= 3; step++) {
+      const relay = grid[starter.row - step]?.[starter.column];
+      if (!relay) break;
+      if (isInterior(relay)) return relay;
+    }
+    return undefined;
+  };
+  const starter = findStarterBrick(findRelay) ?? findStarterBrick();
   if (starter) {
     starter.split = true;
     starter.starter = true;
+    // Seed a second split behind the starter so the forward ball can reach it.
+    const relay = findRelay(starter);
+    if (relay) relay.split = true;
   }
   const dropSpacing = runOptions.relaxed ? 3 : 5;
   tiles.forEach((tile, index) => {
@@ -606,21 +629,24 @@ function ballLimit() {
   return runOptions.relaxed ? 19 : 13;
 }
 
-/** Spawn three balls at the brick center and fan them out toward the open face. */
+/** Send one ball through the bank and fan the others away from the impact. */
 function spawnSplitBalls(tile, ball, face) {
   const slots = Math.max(0, ballLimit() - balls.length - spawnedBalls.length);
   const direction = face === 'side'
     ? (ball.vx > 0 ? 0 : Math.PI)
     : (ball.vy > 0 ? Math.PI / 2 : -Math.PI / 2);
-  for (const offset of [-.52, 0, .52].slice(0, slots)) {
-    const angle = direction + offset + (Math.random() - .5) * .28;
+  const forward = face === 'side' ? direction + Math.PI :
+    (ball.vy > 0 ? -Math.PI / 2 : Math.PI / 2);
+  const directions = [forward, direction - .52, direction + .52];
+  for (const [index, center] of directions.slice(0, slots).entries()) {
+    const angle = center + (Math.random() - .5) * (index === 0 ? .13 : .28);
     const folded = Math.atan2(Math.cos(angle), Math.abs(Math.sin(angle)));
     const heading = clampBallAngle(folded);
     const speed = 265 + Math.random() * 45;
     spawnedBalls.push({
       x: tile.x + tile.w / 2, y: tile.y + tile.h / 2,
       vx: Math.sin(heading) * speed, vy: (Math.sin(angle) > 0 ? 1 : -1) * Math.cos(heading) * speed,
-      trail: [],
+      trail: [], chainHits: index === 0 ? 2 : 0,
     });
   }
 }
@@ -763,6 +789,17 @@ function advanceBall(ball, dt, previousPaddleX) {
   }
   const tile = closestBlock(ball, brickBandsByY[band] ?? [], brick => !brick.cleared);
   if (tile) {
+    if (tile.split && balls.length + spawnedBalls.length >= ballLimit()) {
+      // At the cap, keep the chain moving by giving the incoming ball the drill.
+      ball.chainHits = 2;
+      hit(tile, ball);
+      return;
+    }
+    if (!tile.split && ball.chainHits > 0) {
+      ball.chainHits--;
+      hit(tile, ball);
+      return;
+    }
     const face = bounceOffBlock(ball, tile, lastX, lastY);
     hit(tile, ball, face);
   }
@@ -940,7 +977,8 @@ function draw() {
     });
     ctx.globalAlpha = 1;
     shape(ball.x - radius, ball.y - radius, radius * 2, radius * 2, radius,
-      preferences.contrast ? '#fff2a8' : '#d8e6f3', preferences.contrast ? '#111924' : undefined);
+      ball.chainHits > 0 || preferences.contrast ? '#fff2a8' : '#d8e6f3',
+      preferences.contrast ? '#111924' : undefined);
   }
   shape(paddle.x - paddle.width / 2, paddle.y, paddle.width, paddle.height, 7, '#809bb8');
   shape(paddle.x - paddle.width / 2 + 7, paddle.y + 3, paddle.width - 14, 2, 1, '#c6d9ee9e');

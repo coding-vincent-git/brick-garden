@@ -34,9 +34,9 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 
 The timer counts only while balls are in play. Waiting to launch, pausing, and reading the stage-clear screen do not add time. Each completed stage displays its time and difference from its previous best. Stage and full-run records use local browser storage for the selected layout, difficulty, and keyboard paddle speed.
 
-All bricks break in one hit. Each brick bank contains two split bricks marked with pale squares. Each one spawns three balls at the center of the broken brick with randomized directions and speeds, up to the active-ball limit. The last eight bricks are outlined. Wall squares show cracks as they weaken. Surviving wall squares do not block progression.
+All bricks break in one hit. Split bricks, marked with pale squares, appear along the lower edge and in staggered positions inside each bank. They spawn up to three balls directly at the broken brick. One ball continues into the bank and can pass through two ordinary bricks before it bounces again. At the active-ball cap, the incoming ball gets the same two-brick drill. The last eight bricks are outlined. Wall squares show cracks as they weaken. Surviving wall squares do not block progression.
 
-The starting paddle is aligned with an outlined split brick through a clear lane. When six or fewer bricks remain and eight seconds pass without a brick hit, the next paddle bounce can turn up to 12 degrees toward a remaining brick. The effect requires a successful paddle return.
+The starting paddle is aligned with an outlined split brick through a clear lane. Where the bank is deep enough, a second split sits directly behind it to start a chain. When six or fewer bricks remain and eight seconds pass without a brick hit, the next paddle bounce can turn up to 12 degrees toward a remaining brick. The effect requires a successful paddle return.
 
 Collision checks use horizontal bands to limit the number of blocks tested per ball. At eight active balls, trails, particles, and simultaneous impact sounds are reduced while the physics step stays the same.
 
