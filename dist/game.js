@@ -27,39 +27,81 @@ const settings = {
 };
 let runOptions;
 const brickBands = ['#466a90', '#557a99', '#567f87', '#665e8b'];
-// Each layout fills broad brick banks and uses separate wall runs for its lanes.
-// A wall run is [x, y, segment count, vertical]. Crossings share one segment.
-const stages = [
-  { name: 'Open Gate', layout: ['ABBA', 'CEEC', 'F..F'], walls: [[630, 28, 21, true], [98, 490, 25, false], [826, 490, 25, false]] },
-  { name: 'Twin Wings', layout: ['ABCD', 'CEFC', 'DEED'], walls: [[364, 112, 22, true], [896, 112, 22, true], [392, 490, 15, false], [672, 490, 16, false]] },
-  { name: 'Sidewind', layout: ['BFDA', 'E.AC', 'CFBE'], walls: [[98, 182, 25, false], [364, 182, 11, true], [364, 336, 27, false], [896, 336, 20, false]] },
-  { name: 'Crossroads', layout: ['FEEC', 'ADDA', 'BEEF'], walls: [[630, 28, 9, true], [630, 336, 11, true], [98, 182, 24, false], [840, 182, 24, false], [294, 490, 16, false]] },
-  { name: 'Terraces', layout: ['AAFA', 'CFBC', 'ECCE'], walls: [[98, 182, 27, false], [476, 182, 11, false], [630, 336, 21, false], [924, 336, 18, false], [896, 336, 11, true]] },
-  { name: 'Split Orbit', layout: ['DCEA', 'BFEB', 'AFCD'], walls: [[98, 28, 14, false], [98, 28, 16, true], [1176, 28, 18, true], [994, 28, 14, false], [364, 490, 15, false], [700, 490, 15, false]] },
-  { name: 'Switchback', layout: ['FCAB', 'BDEC', 'DEFA'], walls: [[364, 28, 23, true], [364, 336, 19, false], [896, 266, 16, true], [630, 490, 20, false], [98, 336, 14, false]] },
-  { name: 'Crownline', layout: ['CEFD', 'AABF', 'EDAC'], walls: [[98, 28, 77, false], [98, 28, 27, true], [1176, 28, 27, true], [364, 182, 16, true], [896, 182, 16, true], [434, 490, 29, false]] },
-  { name: 'Interlock', layout: ['BDEF', 'FACE', 'ECBD'], walls: [[364, 28, 12, true], [378, 182, 18, false], [630, 182, 11, true], [644, 336, 18, false], [896, 336, 12, true], [112, 490, 26, false]] },
-  { name: 'Final Concourse', layout: ['FEDC', 'ABFE', 'DCBA'], walls: [[98, 28, 77, false], [98, 28, 25, true], [1176, 28, 25, true], [364, 182, 11, true], [630, 182, 11, true], [896, 182, 11, true], [98, 490, 28, false], [784, 490, 29, false]] },
-];
-const clusterPatterns = {
-  A: [12, 14, 14, 14, 14, 12],
-  B: [8, 10, 12, 14, 14, 14],
-  C: [14, 14, 14, 12, 10, 8],
-  D: [14, 14, 10, 10, 14, 14],
-  E: [14, 14, 14, 14, 14, 14],
-  F: [12, 14, 14, 14, 12, 10],
-};
 const brickSize = 52 / 3;
 const wallSize = 14;
 const wallDurability = 3;
 const wallColor = '#778699';
-const clusterColumns = [116, 384, 652, 920];
-const clusterRows = [58, 204, 354];
 const collisionBand = 32;
 const cleanupDelay = 8;
 const maxAimAssist = Math.PI / 15;
 const maxAngleDegrees = 46;
 const maxBallAngle = maxAngleDegrees * Math.PI / 180;
+const brickColumns = 56;
+const circle = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1;
+
+// Contours are drawn on a common brick grid. Each stage pairs a distinct
+// silhouette with wall paths that follow bends or leave off-center entrances.
+const stages = [
+  {
+    name: 'Estuary',
+    contains: (x, y) => y < .88 - .14 * x * x && Math.abs(x - .22 * Math.sin(y * 4)) > .075 + y * .1,
+    walls: [[[0, 10], [7, 19], [19, 26], [26, 26]], [[43, 28], [57, 25], [69, 18]]],
+  },
+  {
+    name: 'Drift Islands',
+    contains: (x, y) => circle(x, y, -.48, .43, .53, .46) || circle(x, y, .51, .52, .48, .44),
+    walls: [[[2, 18], [10, 25], [25, 28]], [[46, 6], [57, 8], [68, 16], [70, 23]]],
+  },
+  {
+    name: 'Ridgefall',
+    contains: (x, y) => y > .08 + .18 * x && y < .68 + .28 * x + .08 * Math.cos(x * 7),
+    walls: [[[5, 12], [15, 14], [23, 20], [32, 21]], [[49, 27], [62, 29], [72, 25]]],
+  },
+  {
+    name: 'Tidal Pools',
+    contains: (x, y) => y < .92 - .16 * x * x &&
+      !circle(x, y, -.55, .46, .2, .23) && !circle(x, y, .09, .27, .24, .19) &&
+      !circle(x, y, .53, .57, .18, .23),
+    walls: [[[9, 8], [14, 14], [22, 18], [31, 18]], [[45, 12], [50, 18], [58, 21], [65, 20]]],
+  },
+  {
+    name: 'Crescent Reach',
+    contains: (x, y) => circle(x, y, 0, .38, 1.05, .58) && !circle(x, y, .28, .62, .67, .36),
+    walls: [[[5, 19], [13, 24], [27, 26], [39, 23]], [[55, 5], [64, 8], [70, 15]]],
+  },
+  {
+    name: 'Three Inlets',
+    contains: (x, y) => y < .93 - .12 * x * x && [ -.62, -.05, .55 ].every((mouth, i) =>
+      y < .27 + i * .13 || Math.abs(x - mouth - .15 * Math.sin(y * 5 + i)) > .06 + y * .035),
+    walls: [[[12, 11], [15, 17], [23, 23]], [[32, 17], [39, 21], [43, 27]], [[55, 24], [62, 23], [70, 17]]],
+  },
+  {
+    name: 'Atoll',
+    contains: (x, y) => circle(x, y, 0, .48, 1.04, .55) && !circle(x, y, -.13, .43, .44, .24) &&
+      !(y > .64 && Math.abs(x + .44 + y * .13) < .08),
+    walls: [[[21, 9], [26, 6], [42, 6], [51, 10]], [[8, 22], [16, 28], [27, 30]], [[47, 30], [59, 27], [67, 21]]],
+  },
+  {
+    name: 'Soft Arch',
+    contains: (x, y) => y > .04 + .18 * x * x && y < .92 - .1 * x * x &&
+      (y < .37 + .65 * x * x || Math.abs(x) > .64),
+    walls: [[[7, 18], [11, 24], [21, 28]], [[24, 15], [32, 10], [43, 10], [53, 16]], [[56, 28], [67, 25], [70, 19]]],
+  },
+  {
+    name: 'Braided Channel',
+    contains: (x, y) => y < .94 - .13 * x * x && Math.abs(x - .27 * Math.sin(y * 8)) > .11 &&
+      !(x < -.47 && y > .55 && y < .62 + Math.abs(x) * .09),
+    walls: [[[21, 2], [28, 8], [42, 11]], [[43, 13], [33, 19], [28, 25]], [[43, 27], [55, 26], [69, 22]]],
+  },
+  {
+    name: 'Delta Basin',
+    contains: (x, y) => y < .95 - .1 * x * x &&
+      (y < .32 || Math.abs(x - (y - .45) * .59) > .07) &&
+      (y < .46 || Math.abs(x + y * .84 - .29) > .07) &&
+      !circle(x, y, .63, .34, .18, .16),
+    walls: [[[1, 9], [8, 17], [14, 25], [25, 31]], [[33, 12], [38, 16], [44, 23]], [[49, 31], [59, 29], [67, 23], [73, 14]]],
+  },
+];
 const stageTimes = byId('stage-time-list');
 stages.forEach(({ name }, index) => {
   const option = document.createElement('option');
@@ -159,7 +201,7 @@ function saveRecord(key, seconds) {
 
 function loadBestTime() {
   // Keep times on the revised course separate from the previous layout.
-  recordKey = `void-breaker:best:wide-banks:${runOptions.stage}:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
+  recordKey = `void-breaker:best:contour-course:${runOptions.stage}:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
   bestTime = readRecord(recordKey);
   bestDisplay.textContent = bestTime === undefined ? '—' : formatTime(bestTime);
 }
@@ -257,32 +299,32 @@ function dockBall() {
   balls = [{ x: paddle.x, y: paddle.y - radius - 2, vx: 0, vy: 0, trail: [] }];
 }
 
-/** Assemble the runs and share segments where rails or dividers meet. */
-function buildWalls(runs, bricks) {
+/** Rasterize each authored wall path as connected, destructible squares. */
+function buildWalls(paths) {
   const blocks = new Map();
   const hp = level < 4 || runOptions.relaxed ? 2 : wallDurability;
-  const keyAt = (x, y) => x + ',' + y;
-  const makeBlock = (x, y) => ({ x, y, w: wallSize, h: wallSize, hp, maxHp: hp });
-  for (const [x, y, count, vertical] of runs) {
-    for (let i = 0; i < count; i++) {
-      const left = x + (vertical ? 0 : i * wallSize);
-      const top = y + (vertical ? i * wallSize : 0);
-      blocks.set(keyAt(left, top), makeBlock(left, top));
-    }
-  }
-  // Extend each free endpoint by one square. Preserve at least two square
-  // widths between facing endpoints and keep the walls clear of bricks.
-  for (const [x, y, count, vertical] of runs) {
-    const dx = vertical ? 0 : wallSize;
-    const dy = vertical ? wallSize : 0;
-    for (const [index, direction] of [[-1, -1], [count, 1]]) {
-      const left = x + dx * index;
-      const top = y + dy * index;
-      if (left < 16 || left + wallSize > width - 16 || top < 16 || top + wallSize > paddle.y - 100) continue;
-      if ([0, 1, 2].some(gap => blocks.has(keyAt(left + dx * gap * direction, top + dy * gap * direction)))) continue;
-      if (bricks.some(brick => left < brick.x + brick.w && left + wallSize > brick.x &&
-          top < brick.y + brick.h && top + wallSize > brick.y)) continue;
-      blocks.set(keyAt(left, top), makeBlock(left, top));
+  const addBlock = (column, row) => {
+    const x = 122 + column * wallSize;
+    const y = 28 + row * wallSize;
+    blocks.set(column + ',' + row, { x, y, w: wallSize, h: wallSize, hp, maxHp: hp });
+  };
+  for (const path of paths) {
+    let [column, row] = path[0];
+    addBlock(column, row);
+    for (const [endColumn, endRow] of path.slice(1)) {
+      const dx = endColumn - column;
+      const dy = endRow - row;
+      const steps = Math.max(Math.abs(dx), Math.abs(dy));
+      const startColumn = column;
+      const startRow = row;
+      for (let step = 1; step <= steps; step++) {
+        const nextColumn = startColumn + Math.round(dx * step / steps);
+        const nextRow = startRow + Math.round(dy * step / steps);
+        if (nextColumn !== column && nextRow !== row) addBlock(nextColumn, row);
+        addBlock(nextColumn, nextRow);
+        column = nextColumn;
+        row = nextRow;
+      }
     }
   }
   return [...blocks.values()];
@@ -315,22 +357,35 @@ function findStarterBrick() {
 
 /** Build the stage's brick grid and destructible walls. */
 function fillStage() {
-  tiles = clusterRows.flatMap((top, zoneRow) => clusterColumns.flatMap((left, zoneCol) => {
-    const outline = clusterPatterns[stages[level].layout[zoneRow][zoneCol]];
-    if (!outline) return [];
-    const rows = runOptions.dense ? [...outline, 14] : outline;
-    const cluster = rows.flatMap((count, row) => Array.from({ length: count }, (_, column) => ({
-      x: left + ((14 - count) / 2 + column) * brickSize,
-      y: top + row * brickSize,
-      w: brickSize, h: brickSize, cleared: false,
-      color: brickBands[(row + zoneRow + level) % brickBands.length],
-    })));
-    // Put split bricks at both ends of the lowest row to open up dense banks.
-    cluster[cluster.length - 2].split = true;
-    cluster[cluster.length - rows.at(-1) + 1].split = true;
-    return cluster;
-  }));
-  wallBlocks = buildWalls(stages[level].walls, tiles);
+  const stage = stages[level];
+  const rowCount = runOptions.dense ? 26 : 23;
+  const left = (width - brickColumns * brickSize) / 2;
+  const top = 54;
+  const wallClearance = radius + 4;
+  wallBlocks = buildWalls(stage.walls);
+  tiles = [];
+  for (let row = 0; row < rowCount; row++) {
+    for (let column = 0; column < brickColumns; column++) {
+      const u = 2 * (column + .5) / brickColumns - 1;
+      const v = (row + .5) / rowCount;
+      if (!stage.contains(u, v)) continue;
+      const x = left + column * brickSize;
+      const y = top + row * brickSize;
+      if (wallBlocks.some(wall => x - wallClearance < wall.x + wall.w &&
+          x + brickSize + wallClearance > wall.x && y - wallClearance < wall.y + wall.h &&
+          y + brickSize + wallClearance > wall.y)) continue;
+      tiles.push({
+        x, y, w: brickSize, h: brickSize, cleared: false,
+        color: brickBands[(Math.floor((row + 2 * Math.sin(u * 4)) / 3) + level + brickBands.length) % brickBands.length],
+      });
+    }
+  }
+  // Place split bricks at the lower edge along several lanes across the field.
+  for (let column = 3; column < brickColumns; column += 5) {
+    const x = left + column * brickSize;
+    const tile = tiles.findLast(brick => brick.x === x);
+    if (tile) tile.split = true;
+  }
   brickBandsByY = indexBlocks(tiles);
   wallBandsByY = indexBlocks(wallBlocks);
   const starter = findStarterBrick();

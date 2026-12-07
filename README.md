@@ -51,9 +51,7 @@ Light blue-gray bricks release a pickup on their first hit. Its symbol identifie
 
 Catching another pickup of the same timed type refreshes that effect. Pause freezes the timers. Lose a reserve ball only when all balls in play have fallen. A new stage resets timed effects and keeps any remaining reserves.
 
-Destructible walls form long rails, partial frames, dividers, and staggered turns. Balls can travel through open lanes or through gaps they break. Falling pickups pass through walls.
-
-Wall runs extend into larger openings where there is room, leaving at least two wall-square widths between facing endpoints. Serve angles, paddle returns, and newly split balls are limited to 46 degrees from vertical.
+Each stage has an original silhouette, with shapes inspired by islands, ridges, pools, and channels. Destructible wall paths follow bends, with space between wall squares and adjacent bricks. Balls can travel through open lanes or through gaps they break. Falling pickups pass through walls. Serve angles, paddle returns, and newly split balls are limited to 46 degrees from vertical.
 
 ## Game settings
 
@@ -63,7 +61,7 @@ High contrast adds stronger ball and brick outlines and a visible pattern on int
 
 ## Modify the game
 
-- Edit `stages` in `dist/game.js` to choose occupied zones and `clusterPatterns` to set the widths of individual rows. Check spacing between brick banks, walls, and the paddle when changing their dimensions.
-- Edit each stage's `walls` list to place horizontal rails and vertical dividers.
+- Edit a stage's `contains(x, y)` predicate in `dist/game.js` to change its brick silhouette. Coordinates are normalized to −1 through 1 across and 0 through 1 down.
+- Edit each stage's `walls` list to change its wall paths. The path points use wall-grid coordinates. The layout generator clears bricks from each path and its adjacent clearance.
 - To tune difficulty, adjust the launch velocities in `launch()` or the paddle bounce angle and speed cap in `step()`.
 - Run `node --check dist/game.js` to check JavaScript syntax. For a browser smoke test, launch a ball, clear a brick in one hit, then break a wall square and check that a gap opens.
