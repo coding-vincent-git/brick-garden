@@ -9,7 +9,6 @@ const byId = id => document.getElementById(id);
 const { width, height } = canvas;
 const radius = 7;
 const paddleWidth = 112;
-const paddleSpeed = 850;
 const paddle = { x: width / 2, y: height - 41, width: paddleWidth, height: 15 };
 const powerUps = [
   { kind: 'wide', color: '#668da0' },
@@ -20,7 +19,12 @@ const powerUps = [
 const powerDuration = 12;
 const pickupRadius = 13;
 const maxLives = 5;
-const maxActiveBalls = 5;
+const settings = {
+  layout: byId('layout-choice'),
+  difficulty: byId('difficulty-choice'),
+  paddleSpeed: byId('paddle-speed'),
+};
+let runOptions;
 const colors = ['#425e78', '#3e5871', '#3a526a', '#364d64', '#32475d', '#2f4359'];
 // Each string is a row. A 1 plants a tile, a 0 leaves a gap, and the row
 // index selects its canopy color from the palette above.
@@ -47,6 +51,7 @@ function hud() {
 /** Change modes and synchronize the overlay and pause button. */
 function show(next, title = '', description = '', button = '') {
   mode = next;
+  for (const control of Object.values(settings)) control.disabled = next !== 'intro';
   byId('overlay').hidden = ['play', 'serve'].includes(next);
   byId('headline').textContent = title;
   byId('description').textContent = description;
@@ -65,20 +70,24 @@ function dockBall() {
 
 /** Build the current garden and reset its clock and positions. */
 function fillGarden() {
-  const layout = gardens[level];
+  const original = gardens[level];
+  const layout = runOptions.dense
+    ? [...original.map((row, i) => i % 2 ? row : '1111111111111111'), '0111011111101110']
+    : original;
   const left = (width - (layout[0].length - 1) * brickPitch - brickSize) / 2;
   tiles = layout.flatMap((row, r) => [...row].flatMap((cell, c) =>
     cell === '1' ? [{
       x: left + c * brickPitch, y: 61 + r * brickPitch, w: brickSize, h: brickSize,
-      color: colors[r], state: 'leaf',
+      color: colors[r % colors.length], state: 'leaf',
     }] : []));
   // Put a multiball brick near the center of the lowest row. Distribute the
   // other types across the board so players can aim for a specific pickup.
   const lowest = tiles.filter(tile => tile.y === tiles.at(-1).y);
   lowest[Math.floor(lowest.length / 2)].power = powerUps[3];
+  const dropSpacing = runOptions.relaxed ? 3 : 5;
   tiles.forEach((tile, index) => {
-    if (!tile.power && (index + level) % 5 === 0) {
-      tile.power = powerUps[Math.floor((index + level) / 5) % powerUps.length];
+    if (!tile.power && (index + level) % dropSpacing === 0) {
+      tile.power = powerUps[Math.floor((index + level) / dropSpacing) % powerUps.length];
     }
   });
   time = 0;
@@ -94,6 +103,11 @@ function fillGarden() {
 }
 
 function reset() {
+  runOptions = {
+    dense: settings.layout.value === 'dense',
+    relaxed: settings.difficulty.value === 'relaxed',
+    paddleSpeed: Number(settings.paddleSpeed.value) || 850,
+  };
   level = score = 0;
   lives = 3;
   fillGarden();
@@ -131,6 +145,9 @@ function act() {
     launch();
   }
 }
+
+// Updating an option while the start screen is open previews the next run.
+for (const control of Object.values(settings)) control.addEventListener('change', reset);
 
 function move(x) {
   paddle.x = Math.max(16 + paddle.width / 2, Math.min(width - 16 - paddle.width / 2, x));
@@ -225,8 +242,10 @@ function updatePickups(dt) {
       else if (pickup.kind === 'slow') slowUntil = time + powerDuration;
       else if (pickup.kind === 'multi') {
         // Launch from the paddle, where a clone cannot spawn inside a brick.
-        const count = Math.min(2, maxActiveBalls - balls.length);
-        for (const vx of [-190, 190].slice(0, count)) {
+        const spread = runOptions.relaxed ? [-230, -110, 110, 230] : [-190, 190];
+        const limit = runOptions.relaxed ? 9 : 5;
+        const count = Math.min(spread.length, limit - balls.length);
+        for (const vx of spread.slice(0, count)) {
           balls.push({ x: paddle.x, y: paddle.y - radius - 2, vx, vy: -310, trail: [] });
         }
         pickupNotice = count ? '' : 'Multiball full';
@@ -250,7 +269,7 @@ function updatePickups(dt) {
 function step(dt) {
   const previousPaddleX = paddle.x;
   const direction = Number(keys.has('ArrowRight') || keys.has('KeyD')) - Number(keys.has('ArrowLeft') || keys.has('KeyA'));
-  if (direction && ['play', 'serve'].includes(mode)) move(paddle.x + direction * paddleSpeed * dt);
+  if (direction && ['play', 'serve'].includes(mode)) move(paddle.x + direction * runOptions.paddleSpeed * dt);
   if (mode !== 'play' && mode !== 'serve') return;
   time += dt;
   if (mode === 'play') updatePickups(dt);

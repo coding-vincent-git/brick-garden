@@ -51,6 +51,10 @@ Colored power-up bricks release a pickup on their first hit. Catch it with the p
 
 Catching another pickup of the same timed type refreshes that effect. Pause freezes the timers. Lose a reserve ball only when all balls in play have fallen. A new garden resets timed effects and keeps any remaining reserves.
 
+## Game settings
+
+Before starting a run, choose Classic or Dense brick layouts. Dense fills more slots and adds a seventh row to each garden. Relaxed difficulty increases the number of power-up bricks and raises the active-ball cap from five to nine, with four extra balls per multiball pickup. Keyboard paddle speed can be set to 650, 850, or 1050 canvas pixels per second. Restart garden returns to the settings screen.
+
 ## Modify the game
 
 - Edit `gardens` in `dist/game.js` to change the layouts. Use `1` for a tile and `0` for a gap. The current layouts fit within sixteen columns and six rows. Keep rows the same length so the layout stays centered. For larger layouts, review the row-color palette and board spacing.
