@@ -8,7 +8,14 @@
 <main>
   <header>
     <div class="brand"><span class="emblem" aria-hidden="true">▦</span><div><h1>Void Breaker</h1></div></div>
-    <button id="pause" type="button" disabled>Pause <kbd>P</kbd></button>
+    <div class="header-controls">
+      <div class="stage-picker">
+        <label for="stage-choice">Stage</label>
+        <select id="stage-choice" aria-describedby="stage-lock"><option value="campaign">Campaign · all 10 stages</option></select>
+        <small id="stage-lock" hidden>Restart to change stage</small>
+      </div>
+      <button id="pause" type="button" disabled>Pause <kbd>P</kbd></button>
+    </div>
   </header>
   <div class="layout">
     <section class="game" aria-label="Void Breaker game">
@@ -23,7 +30,11 @@
           </div>
         </div>
       </div>
-      <div class="board-footer"><span> <b>◀ ▶</b> Move paddle</span><span><b>SPACE</b> Launch ball</span></div>
+      <div class="board-footer">
+        <p id="control-status" role="status"></p>
+        <div class="keyboard-hints"><span><b>← → / A D</b> Move</span><span><b>Shift</b> Fine control</span><span><b>Space</b> Serve</span></div>
+        <div class="touch-hints"><span>Drag to move</span><span>Tap to serve</span></div>
+      </div>
       <div id="aim-controls" class="aim-controls" aria-label="Launch angle" hidden>
         <button id="aim-left" type="button">Aim left <kbd>Q</kbd></button>
         <button id="aim-right" type="button">Aim right <kbd>E</kbd></button>
@@ -32,17 +43,15 @@
     </section>
     <!-- game.js updates the scoreboard by ID as game state changes. -->
     <aside>
-      <div class="panel stage-picker">
-        <label for="stage-choice">Choose a stage</label>
-        <select id="stage-choice"><option value="campaign">Campaign · all 10 stages</option></select>
-      </div>
       <section class="panel stats" aria-label="Game statistics">
-        <div class="score"><span class="label">SCORE</span><strong id="score">0000</strong></div>
-        <div class="numbers"><div><span class="label">STAGE</span><strong id="level">1 / 10</strong></div><div><span class="label">BALLS LEFT</span><strong id="lives" aria-label="6 balls left">6</strong></div></div>
-        <div class="numbers times"><div><span class="label">TIME</span><strong id="run-time">00:00.0</strong></div><div><span class="label">BEST TIME</span><strong id="best-time">—</strong></div></div>
-        <div class="numbers times"><div><span class="label">BRICKS LEFT</span><strong id="remaining-bricks"></strong></div></div>
+        <div class="stat score"><span class="label">Score</span><strong id="score">0000</strong></div>
+        <div class="stat"><span class="label">Stage</span><strong id="level">1 / 10</strong></div>
+        <div class="stat"><span class="label">Time</span><strong id="run-time">00:00.0</strong></div>
+        <div class="stat"><span class="label">Best time</span><strong id="best-time">—</strong></div>
+        <div class="stat"><span class="label">Bricks left</span><strong id="remaining-bricks"></strong></div>
+        <div class="stat"><span class="label">Reserve balls</span><strong id="lives" aria-label="6 balls left">6</strong></div>
+        <p id="powers" class="live-effects">No active effects</p>
       </section>
-      <p id="powers" class="live-effects">No active effects</p>
       <details class="panel disclosure splits">
         <summary>Stage times</summary>
         <div class="disclosure-content" id="stage-time-list"></div>

@@ -8,7 +8,7 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 
 | Action | Input |
 | --- | --- |
-| Move the paddle | Tap the left and right arrow keys or A and D for small adjustments. Hold to accelerate. Touch controls move the paddle directly. |
+| Move the paddle | Tap the left and right arrow keys or A and D for small adjustments. Hold to accelerate, or hold Shift for finer control. Drag on touchscreens. |
 | Get ready | Play game or Space |
 | Aim a waiting ball | Q and E, or the aim buttons. A dotted guide shows the launch direction. |
 | Launch a waiting ball | Space or tap the board |
@@ -28,7 +28,7 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 
 `reset()` starts the selected stage with six reserve balls in Standard mode. `fillStage()` turns the current layout into tiles and docks the ball. `act()` routes the player's primary action according to the current mode, such as launching, resuming, or advancing in Campaign.
 
-`frame()` uses the browser's animation callback to schedule drawing. An accumulator feeds `step()` fixed intervals of 1/240 second, keeping collision distances consistent across refresh rates. Each step updates the paddle, stage clock, pickups, particles, and balls. `draw()` paints the latest state using a 1440 × 900 coordinate space. Touch input is scaled to match the displayed board. Keyboard movement ramps up over 240 milliseconds to a default top speed of 850 canvas pixels per second, and stops on release.
+`frame()` uses the browser's animation callback to schedule drawing. An accumulator feeds `step()` fixed intervals of 1/240 second, keeping collision distances consistent across refresh rates. Each step updates the paddle, stage clock, pickups, particles, and balls. `draw()` paints the latest state using a 1440 × 900 coordinate space. Touch input is scaled to match the displayed board. Keyboard movement ramps up over 300 milliseconds to a default top speed of 850 canvas pixels per second. Shift scales movement to 35 percent for fine adjustments.
 
 ## Bricks and walls
 
@@ -55,7 +55,7 @@ Catching another pickup of the same timed type refreshes that effect. Pause free
 
 Each stage has an original silhouette, with shapes inspired by islands, ridges, pools, and channels. Destructible wall paths follow bends, with space between wall squares and adjacent bricks. Balls can travel through open lanes or through gaps they break. Falling pickups pass through walls. Serve angles, paddle returns, and newly split balls are limited to 46 degrees from vertical.
 
-Drift Islands, Crescent Reach, and Soft Arch feature a marked overhead route. Use Align with side lane before serving, then send the ball straight up. At the top, the route carries it across horizontally and drops it vertically onto a split brick behind the bank. The route preserves ball speed, and its two turns apply only inside the overhead lane. Every stage also has a longer outer rampart.
+Drift Islands, Crescent Reach, and Soft Arch have a vertical corridor bounded by two breakable walls. Its overhead route is previewed briefly before the first serve. Use Align with side lane before serving, then send the ball straight up. At the top, the route carries it across horizontally and drops it vertically onto a split brick behind the bank. Dragging on touchscreens repositions the paddle while serving, and a tap launches from the current position.
 
 Standard launches span 390–480 canvas pixels per second. Relaxed launches span 340–430. Each paddle return adds 5 pixels per second, up to 105 above the stage's starting speed. Split balls use the same stage speed range as their baseline.
 

@@ -122,8 +122,9 @@ settings.stage.value = '0';
 const keys = new Set();
 const movementKeys = new Set(['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD']);
 const keyboardMove = { direction: 0, held: 0, startedAt: 0 };
-const accelerationTime = .24;
-const tapSpeedRatio = .22;
+const accelerationTime = .3;
+const tapSpeedRatio = .12;
+const fineSpeedRatio = .35;
 // Modes: intro, serve, play, paused, next, lost, won.
 // The stage clock runs during play and while serving. Overlays freeze it.
 let tiles, wallBlocks, level, score, lives, mode, previousMode, time, particles, balls;
@@ -140,6 +141,9 @@ const bestDisplay = byId('best-time');
 const aimControls = byId('aim-controls');
 const routeAim = byId('aim-route');
 let sideRoute;
+let routePreviewUntil, routePreviewShown, touchStart;
+const controlStatus = byId('control-status');
+const stageLock = byId('stage-lock');
 const preferenceKey = 'void-breaker:preferences';
 const volumeControl = byId('sound-volume');
 const muteControl = byId('sound-muted');
@@ -295,8 +299,16 @@ function show(next, title = '', description = '', button = '') {
   if (next === 'serve' && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
   mode = next;
   if (next !== 'play' && next !== 'serve') clearKeyboardMovement();
+  touchStart = null;
   aimControls.hidden = next !== 'serve';
   routeAim.hidden = !sideRoute || next !== 'serve';
+  if (next === 'serve' && sideRoute && !routePreviewShown) {
+    routePreviewShown = true;
+    routePreviewUntil = time + 3.5;
+  }
+  stageLock.hidden = next === 'intro';
+  controlStatus.textContent = next === 'serve' ? 'Ready to serve. Space or tap the board to launch.' :
+    next === 'play' ? 'Ball in play' : next === 'paused' ? 'Paused' : '';
   for (const control of Object.values(settings)) control.disabled = next !== 'intro';
   byId('overlay').hidden = ['play', 'serve'].includes(next);
   byId('headline').textContent = title;
@@ -379,10 +391,13 @@ function fillStage() {
   const left = (width - columns * brickSize) / 2;
   const wallClearance = radius + 4;
   sideRoute = makeSideRoute(stage.sideRoute, left, columns);
+  routePreviewShown = false;
+  routePreviewUntil = 0;
   // A long outer rampart leaves the middle free for returns and split chains.
   const rampartColumn = stage.sideRoute === 'left' || (!stage.sideRoute && level % 2) ? 79 : -6;
   const paths = [...stage.walls, [[rampartColumn, 7], [rampartColumn, 39]]];
   wallBlocks = buildWalls(paths).filter(wall => !sideRoute || !blocksSideRoute(wall, sideRoute));
+  if (sideRoute) addChannelWalls(sideRoute);
   const grid = Array.from({ length: rowCount }, () => Array(columns));
   tiles = [];
   for (let row = 0; row < rowCount; row++) {
@@ -481,9 +496,19 @@ function makeSideRoute(side, left, columns) {
 }
 
 function blocksSideRoute(wall, route) {
-  const outer = route.x - route.sign * 16;
+  const outer = route.x - route.sign * 50;
   const inner = route.exitX + route.sign * 16;
   return wall.x < Math.max(outer, inner) && wall.x + wall.w > Math.min(outer, inner);
+}
+
+/** Create two real, breakable walls around the ball's vertical approach. */
+function addChannelWalls(route) {
+  const hp = level < 4 || runOptions.relaxed ? 2 : wallDurability;
+  for (const x of [route.x - 42, route.x + 28]) {
+    for (let y = route.railY + 28; y <= brickTop + 350; y += wallSize) {
+      wallBlocks.push({ x, y, w: wallSize, h: wallSize, hp, maxHp: hp });
+    }
+  }
 }
 
 function reset() {
@@ -515,6 +540,7 @@ function launch() {
   // Release button focus so Space can launch a replacement ball later.
   if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
   unlockAudio();
+  routePreviewUntil = 0;
   const [ball] = balls;
   const angle = aimAngle * Math.PI / 180;
   const speed = stageBallSpeed();
@@ -605,7 +631,9 @@ function moveByKeyboard(dt) {
     return tapSpeedRatio * ramp + (1 - tapSpeedRatio) * ramp ** 2 / (2 * accelerationTime) +
       Math.max(0, held - accelerationTime);
   };
-  move(paddle.x + keyboardMove.direction * runOptions.paddleSpeed * (rampDistance(next) - rampDistance(previous)));
+  const precision = keys.has('ShiftLeft') || keys.has('ShiftRight') ? fineSpeedRatio : 1;
+  move(paddle.x + keyboardMove.direction * runOptions.paddleSpeed * precision *
+    (rampDistance(next) - rampDistance(previous)));
   keyboardMove.held = next;
 }
 
@@ -623,30 +651,46 @@ function updateKeyboardDirection(timestamp) {
 
 canvas.addEventListener('pointermove', event => {
   if (event.pointerType !== 'touch' || !event.isPrimary) return;
-  if (mode === 'play' || mode === 'serve') moveFromTouch(event);
+  if (touchStart?.id === event.pointerId &&
+      Math.hypot(event.clientX - touchStart.x, event.clientY - touchStart.y) > 6) touchStart.dragged = true;
+  if (mode === 'play' || (mode === 'serve' && touchStart?.dragged)) moveFromTouch(event);
 });
 canvas.addEventListener('pointerdown', event => {
   if (event.pointerType !== 'touch' || !event.isPrimary) return;
-  if (mode === 'play' || mode === 'serve') moveFromTouch(event);
-  if (mode === 'serve') launch();
+  if (mode !== 'play' && mode !== 'serve') return;
+  touchStart = { id: event.pointerId, x: event.clientX, y: event.clientY, dragged: false };
+  canvas.setPointerCapture(event.pointerId);
+  // In serve mode a simple tap launches from the existing aimed position.
+  if (mode === 'play') moveFromTouch(event);
+});
+canvas.addEventListener('pointerup', event => {
+  if (touchStart?.id !== event.pointerId) return;
+  const tapped = !touchStart.dragged &&
+    Math.hypot(event.clientX - touchStart.x, event.clientY - touchStart.y) <= 6;
+  touchStart = null;
+  if (mode === 'serve' && tapped) launch();
+});
+canvas.addEventListener('pointercancel', event => {
+  if (touchStart?.id === event.pointerId) touchStart = null;
 });
 window.addEventListener('keydown', event => {
-  if (mode === 'serve' && ['KeyQ', 'KeyE'].includes(event.code) && !event.target.matches?.('input, select')) {
+  const editing = event.target.closest?.('input, select, textarea, [contenteditable]');
+  if (mode === 'serve' && ['KeyQ', 'KeyE'].includes(event.code) && !editing) {
     event.preventDefault();
     adjustAim(event.code === 'KeyQ' ? -3 : 3);
   }
-  if (movementKeys.has(event.code) && (mode === 'play' || mode === 'serve') &&
-      !event.target.matches?.('input, select')) {
+  if (movementKeys.has(event.code) && (mode === 'play' || mode === 'serve') && !editing) {
     event.preventDefault();
     keys.add(event.code);
     updateKeyboardDirection(event.timeStamp);
   }
+  if (['ShiftLeft', 'ShiftRight'].includes(event.code) && !editing) keys.add(event.code);
   // Focused buttons already respond to Space through native activation.
-  if (event.code === 'Space' && !(event.target instanceof HTMLButtonElement)) {
+  if (event.code === 'Space' && !editing && !event.target.closest?.('button, summary, a')) {
     event.preventDefault();
     if (!event.repeat) act();
   }
-  if (!event.repeat && ['KeyP', 'Escape'].includes(event.code)) togglePause();
+  if (!event.repeat && !editing && ['KeyP', 'Escape'].includes(event.code)) togglePause();
 });
 window.addEventListener('keyup', event => {
   if (keys.delete(event.code)) updateKeyboardDirection(event.timeStamp);
@@ -1044,7 +1088,7 @@ function drawSideRoute() {
 function draw() {
   ctx.drawImage(backdrop, 0, 0);
   shape(15.5, 15.5, width - 31, height - 31, 10, null, '#647f9e70');
-  if (sideRoute) drawSideRoute();
+  if (sideRoute && mode === 'serve' && time < routePreviewUntil) drawSideRoute();
   if (rescueReady) shape(16, height - 18, width - 32, 4, 2, rescueColor);
   for (const tile of tiles) {
     if (tile.cleared) continue;
@@ -1105,10 +1149,6 @@ function draw() {
   shape(paddle.x - paddle.width / 2 + 7, paddle.y + 3, paddle.width - 14, 2, 1, '#c6d9ee9e');
   if (mode === 'serve') {
     drawAimGuide();
-    ctx.fillStyle = '#dbe6f3';
-    ctx.font = 'bold 24px system-ui';
-    ctx.textAlign = 'center';
-    ctx.fillText('Space or tap to launch', width / 2, paddle.y - 182);
   }
 }
 
