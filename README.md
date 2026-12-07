@@ -1,6 +1,6 @@
 # Void Breaker
 
-Void Breaker is a browser arcade game with ten freely selectable stages. Play a single stage or choose Campaign to play all ten in order. Each brick takes one hit. Amber wall squares take two hits in the first four stages and in Relaxed mode, or three hits otherwise. Blue-gray steel walls are solid.
+Void Breaker is a browser arcade game with 25 freely selectable stages. Choose from ten Original stages and fifteen original Classic stages, or play the ten Original stages in order in Campaign. Each brick takes one hit. Amber wall squares take two or three hits depending on difficulty. Blue-gray steel walls are solid.
 
 ## Run locally
 
@@ -34,7 +34,7 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 
 The timer counts only while balls are in play. Waiting to launch, pausing, and reading the stage-clear screen do not add time. Each completed stage displays its time and difference from its previous best. Stage and full-run records use local browser storage for the selected layout, difficulty, and keyboard paddle speed.
 
-All bricks break in one hit. Split bricks, marked with pale squares, appear along the lower edge and in staggered positions inside each bank. They spawn up to three balls directly at the broken brick. One ball continues into the bank and can pass through two ordinary bricks before it bounces again. At the active-ball cap, the incoming ball gets the same two-brick drill. The last eight bricks are outlined. Wall squares show cracks as they weaken. Surviving wall squares do not block progression.
+All bricks break in one hit. Split bricks, marked with pale squares, appear along the lower edge and every other row inside dense parts of a bank. They spawn up to three balls directly at the broken brick. One ball continues into the bank and can pass through four ordinary bricks before it bounces again. At the active-ball cap, the incoming ball gets the same four-brick drill. The last eight bricks are outlined. Wall squares show cracks as they weaken. Surviving wall squares do not block progression.
 
 The starting paddle is aligned with an outlined split brick through a clear lane. Where the bank is deep enough, a second split sits directly behind it to start a chain. When six or fewer bricks remain and eight seconds pass without a brick hit, the next paddle bounce can turn up to 12 degrees toward a remaining brick. The effect requires a successful paddle return.
 

@@ -109,12 +109,52 @@ const stages = [
     walls: [[[0, 4], [-4, 10], [-4, 17], [0, 22]], [[75, 4], [79, 11], [79, 17], [75, 22]]],
   },
 ];
+const campaignStageCount = stages.length;
+// These profiles are original. Small openings lead into broad, connected banks.
+const classicProfiles = [
+  ['First Break', (x, y) => y < .9 && (y < .42 || Math.abs(x) > .075)],
+  ['Twin Shelves', (x, y) => y < .94 && (Math.abs(x) > .09 || (y > .26 && y < .48))],
+  ['Open Crown', (x, y) => y < .91 && (y < .58 || Math.abs(x - .08) > .18)],
+  ['Three Bays', (x, y) => y < .94 && (y < .55 || Math.abs(Math.abs(x) - .34) > .06)],
+  ['Low Bridge', (x, y) => y < .94 && !(y > .55 && y < .65 && Math.abs(x) < .78)],
+  ['Crosscurrent', (x, y) => y < .94 && (y < .32 || Math.abs(x + .25 * y) > .075)],
+  ['High Terrace', (x, y) => y < .96 - Math.abs(x) * .17 && (y < .48 || Math.abs(x) > .11)],
+  ['Offset Gate', (x, y) => y < .95 && (y < .34 || Math.abs(x - .36) > .08)],
+  ['Double Bend', (x, y) => y < .93 && (y < .3 || Math.abs(x - .27 * Math.sin(y * 6)) > .075)],
+  ['Tiered Banks', (x, y) => y < .92 && !(y > .55 && Math.abs(x) < .23) &&
+    !(y > .34 && y < .43 && Math.abs(x) > .58)],
+  ['Wide Fork', (x, y) => y < .97 && (y < .42 || Math.abs(Math.abs(x) - y * .47) > .07)],
+  ['High Crossing', (x, y) => y < .94 && (y < .34 || Math.abs(x + .38) > .06) &&
+    (y < .56 || Math.abs(x - .4) > .065)],
+  ['Side Passage', (x, y) => y < .95 && (y < .25 || Math.abs(x - .65 + .19 * y) > .07)],
+  ['Cascading Steps', (x, y) => y < 1 - .11 * Math.floor((x + 1) * 2) &&
+    (y < .45 || Math.abs(x + .12) > .07)],
+  ['Open Citadel', (x, y) => y < .96 && (y < .35 || Math.abs(x) > .08) &&
+    !(y > .54 && y < .65 && Math.abs(x) > .46)],
+];
+classicProfiles.forEach(([name, contains], index) => {
+  const side = index % 2 === 0 ? -1 : 1;
+  const outside = side < 0 ? -1 : 77;
+  stages.push({
+    name, contains, columns: 62, classic: true,
+    rank: Math.round(index * 9 / 14),
+    walls: [[[outside, 5], [outside + side, 10 + index % 5],
+      [outside - side * (3 + index % 3), 16 + index % 4]]],
+  });
+});
 const stageTimes = byId('stage-time-list');
+const stageGroups = ['Original', 'Classic'].map(label => {
+  const group = document.createElement('optgroup');
+  group.label = label;
+  settings.stage.append(group);
+  return group;
+});
 stages.forEach(({ name }, index) => {
   const option = document.createElement('option');
   option.value = String(index);
-  option.textContent = `${index + 1}. ${name}`;
-  settings.stage.append(option);
+  const classic = index >= campaignStageCount;
+  option.textContent = `${classic ? index - campaignStageCount + 1 : index + 1}. ${name}`;
+  stageGroups[Number(classic)].append(option);
   const split = document.createElement('p');
   split.id = `split-${index}`;
   stageTimes.append(split);
@@ -219,7 +259,7 @@ function saveRecord(key, seconds) {
 
 function loadBestTime() {
   // Keep times on the revised course separate from the previous layout.
-  recordKey = `void-breaker:best:open-flanks:${runOptions.stage}:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
+  recordKey = `void-breaker:best:classic-chains:${runOptions.stage}:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
   bestTime = readRecord(recordKey);
   bestDisplay.textContent = bestTime === undefined ? '—' : formatTime(bestTime);
 }
@@ -233,9 +273,10 @@ function finishStage() {
   if (faster) saveRecord(key, seconds);
   const difference = previousBest === undefined ? '' :
     ` (${faster ? '−' : '+'}${formatTime(Math.abs(seconds - previousBest))})`;
-  const split = `Stage ${level + 1} · ${formatTime(seconds)} · ${faster ? 'New best' : 'vs. best'}${difference}`;
-  byId(`split-${level}`).textContent = `Stage ${level + 1}\n${formatTime(seconds)} · ${faster ? 'New best' : 'vs. best'}${difference}`;
-  if (runOptions.stage !== 'campaign' || level === stages.length - 1) finishRun(split);
+  const label = stages[level].name;
+  const split = `${label} · ${formatTime(seconds)} · ${faster ? 'New best' : 'vs. best'}${difference}`;
+  byId(`split-${level}`).textContent = `${label}\n${formatTime(seconds)} · ${faster ? 'New best' : 'vs. best'}${difference}`;
+  if (runOptions.stage !== 'campaign' || level === campaignStageCount - 1) finishRun(split);
   else show('next', 'Stage cleared!', split, 'Next stage');
 }
 
@@ -289,7 +330,9 @@ function playBrickSound() {
 
 function hud() {
   byId('score').textContent = String(score).padStart(4, '0');
-  byId('level').textContent = `${level + 1} / ${stages.length}`;
+  byId('level').textContent = stages[level].classic
+    ? `Classic ${level - campaignStageCount + 1} / 15`
+    : `${level + 1} / ${campaignStageCount}`;
   byId('remaining-bricks').textContent = remainingBricks;
   byId('lives').textContent = lives;
   byId('lives').setAttribute('aria-label', `${lives} balls left`);
@@ -330,7 +373,7 @@ function dockBall() {
 /** Rasterize each authored wall path as connected, destructible squares. */
 function buildWalls(paths) {
   const blocks = new Map();
-  const hp = level < 4 || runOptions.relaxed ? 2 : wallDurability;
+  const hp = (stages[level].rank ?? level) < 4 || runOptions.relaxed ? 2 : wallDurability;
   const addBlock = (column, row) => {
     const x = width / 2 - 518 + column * wallSize;
     const y = 28 + row * wallSize;
@@ -443,13 +486,13 @@ function fillStage() {
     grid[row + 1]?.[column] && grid[row][column - 1] && grid[row][column + 1]);
   const splitSpacing = runOptions.relaxed ? 3 : 4;
   for (const tile of tiles) {
-    if (tile.row % 3 === 1 && (tile.column + Math.floor(tile.row / 3) * 2 + level) % splitSpacing === 0 &&
+    if (tile.row % 2 === 1 && (tile.column + Math.floor(tile.row / 2) + level) % splitSpacing === 0 &&
         isInterior(tile)) tile.split = true;
   }
   brickBandsByY = indexBlocks(tiles);
   wallBandsByY = indexBlocks(wallBlocks);
   const findRelay = starter => {
-    for (let step = 1; step <= 3; step++) {
+    for (let step = 1; step <= 4; step++) {
       const relay = grid[starter.row - step]?.[starter.column];
       if (!relay) break;
       if (isInterior(relay)) return relay;
@@ -538,7 +581,7 @@ function reset() {
   for (let i = 0; i < stages.length; i++) {
     const best = readRecord(`${recordKey}:stage:${i + 1}`);
     const item = byId(`split-${i}`);
-    item.hidden = selection !== 'campaign' && i !== level;
+    item.hidden = selection === 'campaign' ? i >= campaignStageCount : i !== level;
     item.textContent = `${i + 1}. ${stages[i].name}\n${best === undefined ? '—' : `Best · ${formatTime(best)}`}`;
   }
   fillStage();
@@ -561,7 +604,7 @@ function launch() {
 
 /** Use a fixed world speed regardless of display refresh rate. */
 function stageBallSpeed() {
-  return (runOptions.relaxed ? 340 : 390) + level * 10;
+  return (runOptions.relaxed ? 340 : 390) + (stages[level].rank ?? level) * 10;
 }
 
 function adjustAim(amount) {
@@ -754,7 +797,7 @@ function spawnSplitBalls(tile, ball, face) {
     spawnedBalls.push({
       x: tile.x + tile.w / 2, y: tile.y + tile.h / 2,
       vx: Math.sin(heading) * speed, vy: (Math.sin(angle) > 0 ? 1 : -1) * Math.cos(heading) * speed,
-      trail: [], chainHits: index === 0 ? 2 : 0,
+      trail: [], chainHits: index === 0 ? 4 : 0,
     });
   }
 }
@@ -936,7 +979,7 @@ function advanceBall(ball, dt, previousPaddleX) {
   if (tile) {
     if (tile.split && balls.length + spawnedBalls.length >= ballLimit()) {
       // At the cap, keep the chain moving by giving the incoming ball the drill.
-      ball.chainHits = 2;
+      ball.chainHits = 4;
       hit(tile, ball);
       return;
     }
