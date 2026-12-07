@@ -58,6 +58,8 @@ const clusterRows = [58, 204, 354];
 const collisionBand = 32;
 const cleanupDelay = 8;
 const maxAimAssist = Math.PI / 15;
+const maxAngleDegrees = 46;
+const maxBallAngle = maxAngleDegrees * Math.PI / 180;
 const stageTimes = byId('stage-time-list');
 stages.forEach(({ name }, index) => {
   const option = document.createElement('option');
@@ -256,15 +258,31 @@ function dockBall() {
 }
 
 /** Assemble the runs and share segments where rails or dividers meet. */
-function buildWalls(runs) {
+function buildWalls(runs, bricks) {
   const blocks = new Map();
   const hp = level < 4 || runOptions.relaxed ? 2 : wallDurability;
+  const keyAt = (x, y) => x + ',' + y;
+  const makeBlock = (x, y) => ({ x, y, w: wallSize, h: wallSize, hp, maxHp: hp });
   for (const [x, y, count, vertical] of runs) {
     for (let i = 0; i < count; i++) {
       const left = x + (vertical ? 0 : i * wallSize);
       const top = y + (vertical ? i * wallSize : 0);
-      const key = left + ',' + top;
-      blocks.set(key, { x: left, y: top, w: wallSize, h: wallSize, hp, maxHp: hp });
+      blocks.set(keyAt(left, top), makeBlock(left, top));
+    }
+  }
+  // Extend each free endpoint by one square. Preserve at least two square
+  // widths between facing endpoints and keep the walls clear of bricks.
+  for (const [x, y, count, vertical] of runs) {
+    const dx = vertical ? 0 : wallSize;
+    const dy = vertical ? wallSize : 0;
+    for (const [index, direction] of [[-1, -1], [count, 1]]) {
+      const left = x + dx * index;
+      const top = y + dy * index;
+      if (left < 16 || left + wallSize > width - 16 || top < 16 || top + wallSize > paddle.y - 100) continue;
+      if ([0, 1, 2].some(gap => blocks.has(keyAt(left + dx * gap * direction, top + dy * gap * direction)))) continue;
+      if (bricks.some(brick => left < brick.x + brick.w && left + wallSize > brick.x &&
+          top < brick.y + brick.h && top + wallSize > brick.y)) continue;
+      blocks.set(keyAt(left, top), makeBlock(left, top));
     }
   }
   return [...blocks.values()];
@@ -312,7 +330,7 @@ function fillStage() {
     cluster[cluster.length - rows.at(-1) + 1].split = true;
     return cluster;
   }));
-  wallBlocks = buildWalls(stages[level].walls);
+  wallBlocks = buildWalls(stages[level].walls, tiles);
   brickBandsByY = indexBlocks(tiles);
   wallBandsByY = indexBlocks(wallBlocks);
   const starter = findStarterBrick();
@@ -382,7 +400,7 @@ function launch() {
 
 function adjustAim(amount) {
   if (mode !== 'serve') return;
-  aimAngle = Math.max(-65, Math.min(65, aimAngle + amount));
+  aimAngle = Math.max(-maxAngleDegrees, Math.min(maxAngleDegrees, aimAngle + amount));
 }
 
 for (const [id, amount] of [['aim-left', -6], ['aim-right', 6]]) {
@@ -498,13 +516,20 @@ function spawnSplitBalls(tile, ball, face) {
     : (ball.vy > 0 ? Math.PI / 2 : -Math.PI / 2);
   for (const offset of [-.52, 0, .52].slice(0, slots)) {
     const angle = direction + offset + (Math.random() - .5) * .28;
+    const folded = Math.atan2(Math.cos(angle), Math.abs(Math.sin(angle)));
+    const heading = clampBallAngle(folded);
     const speed = 265 + Math.random() * 45;
     spawnedBalls.push({
       x: tile.x + tile.w / 2, y: tile.y + tile.h / 2,
-      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      vx: Math.sin(heading) * speed, vy: (Math.sin(angle) > 0 ? 1 : -1) * Math.cos(heading) * speed,
       trail: [],
     });
   }
+}
+
+/** Limit deviation from vertical while preserving left or right travel. */
+function clampBallAngle(angle) {
+  return Math.max(-maxBallAngle, Math.min(maxBallAngle, angle));
 }
 
 function updatePowerStatus() {
@@ -625,8 +650,8 @@ function advanceBall(ball, dt, previousPaddleX) {
     // Edges deflect the ball more sharply. Give center hits a slight
     // horizontal component so the ball cannot loop straight up and down.
     const offset = Math.max(-1, Math.min(1, contact / (paddle.width / 2)));
-    const naturalAngle = Math.abs(offset) < .08 ? (ball.vx < 0 ? -.08 : .08) : offset * 1.08;
-    const angle = cleanupAngle(ball.x, naturalAngle);
+    const naturalAngle = Math.abs(offset) < .08 ? (ball.vx < 0 ? -.08 : .08) : offset * maxBallAngle;
+    const angle = clampBallAngle(cleanupAngle(ball.x, naturalAngle));
     const speed = Math.min(400 + level * 9, Math.hypot(ball.vx, ball.vy) + 3);
     ball.y = paddle.y - radius;
     ball.vx = Math.sin(angle) * speed;

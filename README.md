@@ -53,6 +53,8 @@ Catching another pickup of the same timed type refreshes that effect. Pause free
 
 Destructible walls form long rails, partial frames, dividers, and staggered turns. Balls can travel through open lanes or through gaps they break. Falling pickups pass through walls.
 
+Wall runs extend into larger openings where there is room, leaving at least two wall-square widths between facing endpoints. Serve angles, paddle returns, and newly split balls are limited to 46 degrees from vertical.
+
 ## Game settings
 
 Choose any stage before starting a run. Open Game settings to choose Classic or Dense. Dense adds a row to each cluster. Relaxed mode has more power-up bricks, a slower launch, and seven reserve balls. The active-ball cap is ten in Standard and sixteen in Relaxed. Keyboard paddle speed can be set to 650, 850, or 1050 canvas pixels per second. Single stages and Campaign have separate records.
