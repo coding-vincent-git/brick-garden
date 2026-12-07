@@ -12,10 +12,10 @@ const paddleWidth = 112;
 const paddleSpeed = 850;
 const paddle = { x: width / 2, y: height - 41, width: paddleWidth, height: 15 };
 const powerUps = [
-  { kind: 'wide', mark: 'W', color: '#668da0' },
-  { kind: 'slow', mark: 'S', color: '#81789d' },
-  { kind: 'ball', mark: '+', color: '#9d8776' },
-  { kind: 'multi', mark: '×3', color: '#659789' },
+  { kind: 'wide', color: '#668da0' },
+  { kind: 'slow', color: '#81789d' },
+  { kind: 'ball', color: '#9d8776' },
+  { kind: 'multi', color: '#659789' },
 ];
 const powerDuration = 12;
 const pickupRadius = 13;
@@ -25,13 +25,12 @@ const colors = ['#425e78', '#3e5871', '#3a526a', '#364d64', '#32475d', '#2f4359'
 // Each string is a row. A 1 plants a tile, a 0 leaves a gap, and the row
 // index selects its canopy color from the palette above.
 const gardens = [
-  ['001111111100', '011111111110', '111111111111', '111111111111', '111111111111', '011111111110'],
-  ['111011110111', '111111111111', '111111111111', '011111111110', '011111111110', '001111111100'],
-  ['101111111101', '111111111111', '111011110111', '111111111111', '111111111111', '101111111101'],
+  ['0011111111111100', '0111111111111110', '1111111111111111', '1111111111111111', '1111111111111111', '0111111111111110'],
+  ['1111011111101111', '1111111111111111', '1111111111111111', '0111111111111110', '0111111111111110', '0011111111111100'],
+  ['1011111111111101', '1111111111111111', '1111011111101111', '1111111111111111', '1111111111111111', '1011111111111101'],
 ];
-const brickWidth = 66;
-const columnPitch = 78;
-const rowPitch = 51;
+const brickSize = 52;
+const brickPitch = 58;
 const keys = new Set();
 // Modes: intro, serve, play, paused, next, lost, won.
 // The garden clock runs during play and while serving. Overlays freeze it.
@@ -67,10 +66,10 @@ function dockBall() {
 /** Build the current garden and reset its clock and positions. */
 function fillGarden() {
   const layout = gardens[level];
-  const left = (width - (layout[0].length - 1) * columnPitch - brickWidth) / 2;
+  const left = (width - (layout[0].length - 1) * brickPitch - brickSize) / 2;
   tiles = layout.flatMap((row, r) => [...row].flatMap((cell, c) =>
     cell === '1' ? [{
-      x: left + c * columnPitch, y: 61 + r * rowPitch, w: brickWidth, h: 32,
+      x: left + c * brickPitch, y: 61 + r * brickPitch, w: brickSize, h: brickSize,
       color: colors[r], state: 'leaf',
     }] : []));
   // Put a multiball brick near the center of the lowest row. Distribute the
@@ -141,18 +140,20 @@ function move(x) {
 byId('action').onclick = act;
 byId('pause').onclick = togglePause;
 byId('restart').onclick = reset;
-// Convert mouse, pen, or touch coordinates from the displayed board to
-// canvas pixels so the paddle tracks the pointer at any screen size.
-canvas.addEventListener('pointermove', event => {
-  if (!['play', 'serve', 'intro'].includes(mode)) return;
+// Convert touch coordinates from the displayed board to canvas pixels.
+function moveFromTouch(event) {
   const box = canvas.getBoundingClientRect();
   move((event.clientX - box.left) * width / box.width);
+}
+
+canvas.addEventListener('pointermove', event => {
+  if (event.pointerType !== 'touch' || !event.isPrimary) return;
+  if (mode === 'play' || mode === 'serve') moveFromTouch(event);
 });
 canvas.addEventListener('pointerdown', event => {
-  if (mode !== 'serve') return;
-  const box = canvas.getBoundingClientRect();
-  move((event.clientX - box.left) * width / box.width);
-  launch();
+  if (event.pointerType !== 'touch' || !event.isPrimary) return;
+  if (mode === 'play' || mode === 'serve') moveFromTouch(event);
+  if (mode === 'serve') launch();
 });
 window.addEventListener('keydown', event => {
   if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(event.code)) {
@@ -413,26 +414,16 @@ function draw() {
       shape(x, y + 3, w, h, 6, '#05091280');
       shape(x, y, w, h, 6, tile.power?.color ?? color);
       shape(x + 2, y + 2, w - 4, h - 4, 4, null, '#cadaeb35');
-      if (tile.power) {
-        ctx.fillStyle = '#111c2a';
-        ctx.font = 'bold 16px system-ui';
-        ctx.textAlign = 'center';
-        ctx.fillText(tile.power.mark, x + w / 2, y + 22);
-      }
     } else {
       shape(x, y, w, h, 6, '#253040', '#596b80');
-      drawRoots(x + w / 2, y + 14);
+      drawRoots(x + w / 2, y + h / 2 - 2);
       ctx.fillStyle = '#8ea4bb';
-      ctx.fillRect(x + 5, y + 26, (w - 10) * Math.max(0, (tile.until - time) / 13), 2);
+      ctx.fillRect(x + 5, y + h - 6, (w - 10) * Math.max(0, (tile.until - time) / 13), 2);
     }
   }
   for (const pickup of pickups) {
     shape(pickup.x - pickupRadius, pickup.y - pickupRadius,
       pickupRadius * 2, pickupRadius * 2, 8, pickup.color, '#0a121e');
-    ctx.fillStyle = '#111c2a';
-    ctx.font = 'bold 15px system-ui';
-    ctx.textAlign = 'center';
-    ctx.fillText(pickup.mark, pickup.x, pickup.y + 5);
   }
   for (const p of particles) {
     ctx.globalAlpha = Math.min(1, p.life * 4);

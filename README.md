@@ -8,7 +8,7 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 
 | Action | Input |
 | --- | --- |
-| Move the paddle | Left and right arrow keys, A and D, mouse, or touch |
+| Move the paddle | Left and right arrow keys, A and D, or touch |
 | Start or launch | Space or Play game. Tap the board to launch a replacement ball. |
 | Pause or resume | P, Escape, or the Pause button |
 | Restart the run | Restart garden |
@@ -40,20 +40,20 @@ The gold bar on an exposed root shows the remaining regrowth time. The clock adv
 
 ## Power-ups
 
-Marked bricks release a power-up on their first hit. Catch it with the paddle. A brick that regrows keeps its ordinary appearance after releasing its power-up.
+Colored power-up bricks release a pickup on their first hit. Catch it with the paddle. A brick that regrows keeps its ordinary appearance after releasing its power-up.
 
-| Seed | Effect |
+| Color | Effect |
 | --- | --- |
-| W | Widens the paddle for 12 seconds |
-| S | Slows the ball by 35% for 12 seconds |
-| + | Adds a reserve ball, up to five |
-| ×3 | Launches two more balls, up to five in play |
+| Blue | Widens the paddle for 12 seconds |
+| Purple | Slows the ball by 35% for 12 seconds |
+| Tan | Adds a reserve ball, up to five |
+| Green | Launches two more balls, up to five in play |
 
 Catching another pickup of the same timed type refreshes that effect. Pause freezes the timers. Lose a reserve ball only when all balls in play have fallen. A new garden resets timed effects and keeps any remaining reserves.
 
 ## Modify the game
 
-- Edit `gardens` in `dist/game.js` to change the layouts. Use `1` for a tile and `0` for a gap. The current layouts fit within twelve columns and six rows. Keep rows the same length so the layout stays centered. For larger layouts, review the row-color palette and board spacing.
+- Edit `gardens` in `dist/game.js` to change the layouts. Use `1` for a tile and `0` for a gap. The current layouts fit within sixteen columns and six rows. Keep rows the same length so the layout stays centered. For larger layouts, review the row-color palette and board spacing.
 - To change the regrowth duration, update both `hit()` and the bar calculation in `draw()`.
 - To tune difficulty, adjust the launch velocities in `launch()` or the paddle bounce angle and speed cap in `step()`.
 - Run `node --check dist/game.js` to check JavaScript syntax. For a browser smoke test, launch a ball, expose a root, and watch it regrow. Then clear an exposed root and check that the tile stays empty.
