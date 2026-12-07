@@ -89,6 +89,9 @@ dialog::backdrop { background: #070b13b8; }
 .dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #344960; }
 .dialog-header h2 { font-size: 1.35rem; }
 .dialog-content { padding: 12px 14px 16px; overflow: auto; overscroll-behavior: contain; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.dialog-actions button { min-width: 64px; min-height: 36px; }
+.dialog-actions button[value="yes"] { background: #a8c1dc; border-color: #a8c1dc; color: #142032; }
 #description, .splits p { white-space: pre-line; }
 .dialog-content > p + p { margin-top: 8px; }
 .splits p { margin-top: 8px; color: #c1d4e9; font-variant-numeric: tabular-nums; }

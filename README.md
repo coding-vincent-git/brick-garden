@@ -13,6 +13,7 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 | Aim a waiting ball | Q and E, or the aim buttons. The dotted guide marks the predicted first contact. The status above the aim controls identifies the target, and gates are highlighted in gold. |
 | Launch a waiting ball | Serve, Space, or tap the board |
 | Pause or resume | P, Escape, or the Pause button |
+| Switch stages during a run | Pause, select a stage, then choose Yes to start it or No to keep the current run. |
 | Restart the run | Restart run |
 
 The playfield fits the available browser width and height while preserving its 8:5 aspect ratio. Landscape views keep the HUD alongside the board. Narrow portrait views place it below. Stage times, settings, and the field guide open in scrollable dialogs. Opening a dialog during active play pauses the run, and the Pause button or P resumes it after the dialog closes.

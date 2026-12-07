@@ -20,7 +20,7 @@
           <button id="group-classic" type="button" aria-pressed="false">Classic</button>
         </div>
         <label class="stage-label" for="stage-choice">Stage</label>
-        <select id="stage-choice" aria-describedby="stage-lock"><option value="campaign">Campaign · all 10 stages</option></select>
+        <select id="stage-choice"><option value="campaign">Campaign · all 10 stages</option></select>
       </div>
       <small id="stage-lock" hidden>Restart to change stage</small>
       <button id="pause" type="button" disabled>Pause <kbd>P</kbd></button>
@@ -77,6 +77,16 @@
   </div>
 </main>
 <!-- Modal tools keep the board size stable when their contents are open. -->
+<dialog id="stage-switch" aria-labelledby="stage-switch-title" aria-describedby="stage-switch-description">
+  <div class="dialog-header"><h2 id="stage-switch-title">Switch stage?</h2></div>
+  <div class="dialog-content">
+    <p id="stage-switch-description">Starting <strong id="stage-switch-target"></strong> ends the current run.</p>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" value="no" autofocus>No</button>
+      <button type="submit" value="yes">Yes</button>
+    </form>
+  </div>
+</dialog>
 <dialog id="times" aria-labelledby="times-title">
   <div class="dialog-header">
     <h2 id="times-title">Stage times</h2>

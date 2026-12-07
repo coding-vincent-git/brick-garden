@@ -199,11 +199,20 @@ const campaigns = {
 };
 const stageTimes = byId('stage-time-list');
 const groupButtons = [byId('group-original'), byId('group-classic')];
+const stageSwitch = byId('stage-switch');
 let classicGroup = false;
 
-function populateStageChoices(classic) {
+function populateStageChoices(classic, choosing = false) {
   classicGroup = classic;
   settings.stage.replaceChildren();
+  if (choosing) {
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Choose a stage';
+    placeholder.disabled = true;
+    placeholder.hidden = true;
+    settings.stage.append(placeholder);
+  }
   const campaignKey = classic ? 'classic-campaign' : 'campaign';
   const option = document.createElement('option');
   option.value = campaignKey;
@@ -218,14 +227,32 @@ function populateStageChoices(classic) {
     option.textContent = number + '. ' + name;
     settings.stage.append(option);
   });
-  settings.stage.value = String(classic ? campaignStageCount : 0);
+  settings.stage.value = choosing ? '' : String(classic ? campaignStageCount : 0);
   groupButtons.forEach((button, index) => button.setAttribute('aria-pressed', String(index === Number(classic))));
+}
+
+function isClassicSelection(selection) {
+  return selection === 'classic-campaign' || Number(selection) >= campaignStageCount;
+}
+
+function restoreStageChoice() {
+  const selection = runOptions.stage;
+  const classic = isClassicSelection(selection);
+  if (classic !== classicGroup) populateStageChoices(classic);
+  settings.stage.value = selection;
 }
 
 for (const [index, button] of groupButtons.entries()) {
   button.onclick = () => {
-    if (mode !== 'intro' || classicGroup === Boolean(index)) return;
-    populateStageChoices(Boolean(index));
+    const classic = Boolean(index);
+    if ((mode !== 'intro' && mode !== 'paused') || classicGroup === classic) return;
+    if (mode === 'paused') {
+      // Browse either category without replacing the frozen run.
+      if (classic === isClassicSelection(runOptions.stage)) restoreStageChoice();
+      else populateStageChoices(classic, true);
+      return;
+    }
+    populateStageChoices(classic);
     reset();
   };
 }
@@ -452,12 +479,15 @@ function show(next, title = '', description = '', button = '') {
     routePreviewShown = true;
     routePreviewUntil = time + 3.5;
   }
-  stageLock.hidden = next === 'intro';
+  const canChooseStage = next === 'intro' || next === 'paused';
+  stageLock.hidden = canChooseStage;
+  stageLock.textContent = next === 'play' || next === 'serve' ? 'Pause to change stage' : 'Restart to change stage';
   byId('settings-lock').hidden = next === 'intro';
-  for (const button of groupButtons) button.disabled = next !== 'intro';
+  for (const button of groupButtons) button.disabled = !canChooseStage;
   controlStatus.textContent = next === 'serve' ? 'Ready to serve' :
     next === 'play' ? 'Ball in play' : next === 'paused' ? 'Paused' : '';
   for (const control of Object.values(settings)) control.disabled = next !== 'intro';
+  settings.stage.disabled = !canChooseStage;
   const fixedLayout = Boolean(stages[level].reference);
   settings.layout.hidden = fixedLayout;
   settings.layout.disabled ||= fixedLayout;
@@ -784,10 +814,13 @@ routeAim.onclick = event => {
 
 /** Pause play or serving, then resume whichever mode was active. */
 function togglePause() {
-  if (mode === 'paused') show(previousMode);
-  else if (mode === 'play' || mode === 'serve') {
+  if (stageSwitch.open) return;
+  if (mode === 'paused') {
+    restoreStageChoice();
+    show(previousMode);
+  } else if (mode === 'play' || mode === 'serve') {
     previousMode = mode;
-    show('paused', 'Taking a breather?', 'Your run is on hold.', 'Resume');
+    show('paused', 'Taking a breather?', 'Resume or choose another stage.', 'Resume');
   }
 }
 
@@ -807,7 +840,29 @@ function act() {
 }
 
 // Updating an option while the start screen is open previews the next run.
-for (const control of Object.values(settings)) control.addEventListener('change', reset);
+for (const [name, control] of Object.entries(settings)) {
+  if (name !== 'stage') control.addEventListener('change', reset);
+}
+
+settings.stage.addEventListener('change', () => {
+  if (mode === 'intro') {
+    reset();
+  } else if (mode === 'paused' && settings.stage.value && settings.stage.value !== runOptions.stage) {
+    byId('stage-switch-target').textContent = settings.stage.selectedOptions[0].textContent;
+    stageSwitch.returnValue = '';
+    stageSwitch.showModal();
+  }
+});
+
+stageSwitch.addEventListener('close', () => {
+  // Escape leaves the return value empty and follows the same path as No.
+  if (stageSwitch.returnValue !== 'yes') {
+    restoreStageChoice();
+    return;
+  }
+  reset();
+  show('serve');
+});
 
 function move(x) {
   paddle.x = Math.max(16 + paddle.width / 2, Math.min(width - 16 - paddle.width / 2, x));
@@ -826,7 +881,10 @@ for (const button of document.querySelectorAll('[data-dialog]')) {
     byId(button.dataset.dialog).showModal();
   });
 }
-byId('restart').onclick = reset;
+byId('restart').onclick = () => {
+  if (mode === 'paused') restoreStageChoice();
+  reset();
+};
 // Convert touch coordinates from the displayed board to canvas pixels.
 function moveFromTouch(event) {
   const box = canvas.getBoundingClientRect();
