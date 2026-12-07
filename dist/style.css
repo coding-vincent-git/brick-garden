@@ -44,6 +44,11 @@ aside { display: grid; gap: 14px; }
 .leaf { background: #91b96a; color: #263821; }
 .root { background: #594536; color: #f0c992; }
 .timer { background: #433e28; color: #eac775; }
+.power-wide, .power-slow, .power-ball { color: #182b1d; font-size: 1rem; font-weight: bold; }
+.power-wide { background: #d3f28f; }
+.power-slow { background: #9be5ff; }
+.power-ball { background: #ffc58d; }
+#powers { margin-top: 14px; color: #d3f28f; font-size: .875rem; }
 footer { color: #bccbb0; margin-top: 18px; font-size: .9rem; }
 footer span { color: #c9ec8b; margin-right: 6px; }
 /* Move the sidebar below the game on narrow screens, then stack its panels. */

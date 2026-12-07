@@ -8,7 +8,16 @@ const ctx = canvas.getContext('2d');
 const byId = id => document.getElementById(id);
 const { width, height } = canvas;
 const radius = 7;
-const paddle = { x: 400, y: 499, width: 112, height: 15 };
+const paddleWidth = 112;
+const paddle = { x: 400, y: 499, width: paddleWidth, height: 15 };
+const powerUps = [
+  { kind: 'wide', mark: 'W', color: '#d3f28f' },
+  { kind: 'slow', mark: 'S', color: '#9be5ff' },
+  { kind: 'ball', mark: '+', color: '#ffc58d' },
+];
+const powerDuration = 12;
+const pickupRadius = 13;
+const maxLives = 5;
 const ball = { x: 400, y: 490, vx: 0, vy: 0 };
 const colors = ['#c4d77e', '#a9cd77', '#85b96a', '#6da65d', '#58955a'];
 const flowers = ['#ff64b3', '#ffde47', '#c298ff', '#ff895c', '#55f0d5', '#ffb8ef'];
@@ -24,11 +33,12 @@ const keys = new Set();
 // Modes: intro, serve, play, paused, next, lost, won.
 // The garden clock runs during play and while serving. Overlays freeze it.
 let tiles, level, score, lives, mode, previousMode, time, particles, trail;
+let pickups, canopyHits, wideUntil, slowUntil, pickupNotice, noticeUntil;
 
 function hud() {
   byId('score').textContent = String(score).padStart(4, '0');
   byId('level').textContent = `${level + 1} / ${gardens.length}`;
-  byId('lives').textContent = Array.from({ length: 3 }, (_, i) => i < lives ? '●' : '○').join(' ');
+  byId('lives').textContent = Array.from({ length: Math.max(3, lives) }, (_, i) => i < lives ? '●' : '○').join(' ');
   byId('lives').setAttribute('aria-label', `${lives} balls left`);
 }
 
@@ -63,9 +73,14 @@ function fillGarden() {
     }] : []));
   time = 0;
   particles = [];
+  pickups = [];
+  canopyHits = wideUntil = slowUntil = noticeUntil = 0;
+  pickupNotice = '';
+  paddle.width = paddleWidth;
   paddle.x = width / 2;
   dockBall();
   hud();
+  updatePowerStatus();
 }
 
 function reset() {
@@ -152,6 +167,16 @@ window.addEventListener('blur', () => {
  */
 function hit(tile) {
   const clearing = tile.state === 'root';
+  // Drop a seed on the first fresh canopy hit and every fourth one after that.
+  // Regrown canopies have already been counted.
+  if (!clearing && !tile.harvested) {
+    tile.harvested = true;
+    if (canopyHits % 4 === 0) {
+      const type = powerUps[(canopyHits / 4 + level) % powerUps.length];
+      pickups.push({ ...type, x: tile.x + tile.w / 2, y: tile.y + tile.h });
+    }
+    canopyHits++;
+  }
   tile.state = clearing ? 'clear' : 'root';
   tile.until = time + 13;
   score += clearing ? 35 : 10;
@@ -170,6 +195,38 @@ function hit(tile) {
   }
 }
 
+function updatePowerStatus() {
+  const active = [
+    wideUntil > time && `Wide paddle · ${Math.ceil(wideUntil - time)}s`,
+    slowUntil > time && `Slow ball · ${Math.ceil(slowUntil - time)}s`,
+    noticeUntil > time && pickupNotice,
+  ].filter(Boolean).join(' / ');
+  const status = byId('powers');
+  const label = active || 'No active effects';
+  if (status.textContent !== label) status.textContent = label;
+}
+
+/** Pickups fall only with the ball in play. Timed effects refresh on pickup. */
+function updatePickups(dt) {
+  pickups = pickups.filter(pickup => {
+    const lastBottom = pickup.y + pickupRadius;
+    pickup.y += 145 * dt;
+    if (lastBottom <= paddle.y && pickup.y + pickupRadius >= paddle.y &&
+        Math.abs(pickup.x - paddle.x) <= paddle.width / 2 + pickupRadius) {
+      if (pickup.kind === 'wide') wideUntil = time + powerDuration;
+      else if (pickup.kind === 'slow') slowUntil = time + powerDuration;
+      else {
+        pickupNotice = lives < maxLives ? '+1 ball' : 'Balls full';
+        lives = Math.min(maxLives, lives + 1);
+        noticeUntil = time + 2;
+        hud();
+      }
+      return false;
+    }
+    return pickup.y - pickupRadius <= height;
+  });
+}
+
 /**
  * Advance physics by dt seconds. Resolve the walls and paddle before tiles,
  * then check for a missed ball at the bottom.
@@ -179,6 +236,13 @@ function step(dt) {
   if (direction && ['play', 'serve'].includes(mode)) move(paddle.x + direction * 510 * dt);
   if (mode !== 'play' && mode !== 'serve') return;
   time += dt;
+  if (mode === 'play') updatePickups(dt);
+  const nextWidth = time < wideUntil ? 164 : paddleWidth;
+  if (paddle.width !== nextWidth) {
+    paddle.width = nextWidth;
+    move(paddle.x);
+  }
+  updatePowerStatus();
   for (const tile of tiles) {
     // Wait until the ball leaves the tile bounds before growing the canopy.
     if (tile.state === 'root' && time >= tile.until &&
@@ -198,8 +262,10 @@ function step(dt) {
 
   const lastX = ball.x;
   const lastY = ball.y;
-  ball.x += ball.vx * dt;
-  ball.y += ball.vy * dt;
+  // Scale movement only, so the original speed returns when the effect ends.
+  const speedScale = time < slowUntil ? .65 : 1;
+  ball.x += ball.vx * dt * speedScale;
+  ball.y += ball.vy * dt * speedScale;
   if (ball.x < 16 + radius || ball.x > width - 16 - radius) {
     ball.x = Math.max(16 + radius, Math.min(width - 16 - radius, ball.x));
     ball.vx *= -1;
@@ -235,6 +301,7 @@ function step(dt) {
     break;
   }
   if (ball.y > height + radius) {
+    pickups = [];
     lives--;
     hud();
     if (lives === 0) show('lost', 'Out of balls', `Final score · ${score}`, 'Try again');
@@ -358,6 +425,14 @@ function draw() {
       ctx.fillStyle = '#edb36d';
       ctx.fillRect(x + 5, y + 26, (w - 10) * Math.max(0, (tile.until - time) / 13), 2);
     }
+  }
+  for (const pickup of pickups) {
+    shape(pickup.x - pickupRadius, pickup.y - pickupRadius,
+      pickupRadius * 2, pickupRadius * 2, 8, pickup.color, '#16281c');
+    ctx.fillStyle = '#182b1d';
+    ctx.font = 'bold 15px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText(pickup.mark, pickup.x, pickup.y + 5);
   }
   for (const p of particles) {
     ctx.globalAlpha = Math.min(1, p.life * 4);

@@ -38,6 +38,18 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 
 The gold bar on an exposed root shows the remaining regrowth time. The clock advances during play and while waiting to serve a replacement ball. Pausing freezes it. Losing a ball preserves the garden and score as long as a ball remains.
 
+## Power-ups
+
+Catch falling seeds with the paddle. The first newly hit canopy releases a seed, followed by every fourth newly hit canopy. Regrown tiles do not count again.
+
+| Seed | Effect |
+| --- | --- |
+| W | Widens the paddle for 12 seconds |
+| S | Slows the ball by 35% for 12 seconds |
+| + | Adds a ball, up to five |
+
+Catching another seed of the same timed type refreshes that effect. Pause freezes the timers. A new garden resets timed effects and keeps any remaining balls.
+
 ## Modify the game
 
 - Edit `gardens` in `dist/game.js` to change the layouts. Use `1` for a tile and `0` for a gap. The current layouts fit within nine columns and five rows. For larger layouts, review the row-color palette and board spacing.
