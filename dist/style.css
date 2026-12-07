@@ -44,7 +44,8 @@ aside { display: grid; gap: 14px; }
 .leaf { background: #476480; color: #d4dfed; }
 .root { background: #253040; color: #a9b9cc; }
 .timer { background: #263649; color: #a9bfd7; }
-.power-wide, .power-slow, .power-ball, .power-multi { flex-basis: 28px; height: 28px; }
+.wall { background: #344454; color: #a9b9cc; }
+.power-wide, .power-slow, .power-ball, .power-multi { flex-basis: 28px; height: 28px; color: #111c2a; font-size: 1rem; font-weight: bold; }
 .power-wide { background: #668da0; }
 .power-slow { background: #81789d; }
 .power-ball { background: #9d8776; }

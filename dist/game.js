@@ -11,11 +11,12 @@ const radius = 7;
 const paddleWidth = 112;
 const paddle = { x: width / 2, y: height - 41, width: paddleWidth, height: 15 };
 const powerUps = [
-  { kind: 'wide', color: '#668da0' },
-  { kind: 'slow', color: '#81789d' },
-  { kind: 'ball', color: '#9d8776' },
-  { kind: 'multi', color: '#659789' },
+  { kind: 'wide', symbol: '↔', color: '#668da0' },
+  { kind: 'slow', symbol: '◷', color: '#81789d' },
+  { kind: 'ball', symbol: '+', color: '#9d8776' },
+  { kind: 'multi', symbol: '×3', color: '#659789' },
 ];
+const powerBrickColor = '#7893a9';
 const powerDuration = 12;
 const pickupRadius = 13;
 const maxLives = 5;
@@ -33,8 +34,16 @@ const gardens = [
   ['1111011111101111', '1111111111111111', '1111111111111111', '0111111111111110', '0111111111111110', '0011111111111100'],
   ['1011111111111101', '1111111111111111', '1111011111101111', '1111111111111111', '1111111111111111', '1011111111111101'],
 ];
-const brickSize = 52;
-const brickPitch = 58;
+const brickSize = 52 / 1.5;
+const brickPitch = 49;
+// Walls sit between the lowest dense row and the paddle. Staggering the
+// later walls leaves routes around them while adding more rebound angles.
+const wallsByLevel = [
+  [{ x: 440, y: 446, w: 160, h: 16 }],
+  [{ x: 260, y: 435, w: 180, h: 16 }, { x: 605, y: 495, w: 180, h: 16 }],
+  [{ x: 145, y: 425, w: 225, h: 16 }, { x: 670, y: 425, w: 225, h: 16 },
+   { x: 395, y: 495, w: 250, h: 16 }],
+];
 const keys = new Set();
 // Modes: intro, serve, play, paused, next, lost, won.
 // The garden clock runs during play and while serving. Overlays freeze it.
@@ -359,21 +368,29 @@ function advanceBall(ball, dt, previousPaddleX) {
     ball.vx = Math.sin(angle) * speed;
     ball.vy = -Math.cos(angle) * speed;
   }
-  for (const tile of tiles) {
-    if (tile.state === 'clear' || ball.x <= tile.x - radius || ball.x >= tile.x + tile.w + radius ||
-        ball.y <= tile.y - radius || ball.y >= tile.y + tile.h + radius) continue;
-    // Infer the entry face from the previous position. Undo movement on that
-    // axis to separate the ball from the tile before the next step.
-    if (lastY <= tile.y - radius || lastY >= tile.y + tile.h + radius) {
-      ball.y = lastY;
-      ball.vy *= -1;
-    } else {
-      ball.x = lastX;
-      ball.vx *= -1;
-    }
-    hit(tile, ball);
-    break;
+  for (const wall of wallsByLevel[level]) {
+    if (bounceOffBlock(ball, wall, lastX, lastY)) return;
   }
+  for (const tile of tiles) {
+    if (tile.state !== 'clear' && bounceOffBlock(ball, tile, lastX, lastY)) {
+      hit(tile, ball);
+      return;
+    }
+  }
+}
+
+/** Resolve a solid rectangle hit along the ball's entry axis. */
+function bounceOffBlock(ball, block, lastX, lastY) {
+  if (ball.x <= block.x - radius || ball.x >= block.x + block.w + radius ||
+      ball.y <= block.y - radius || ball.y >= block.y + block.h + radius) return false;
+  if (lastY <= block.y - radius || lastY >= block.y + block.h + radius) {
+    ball.y = lastY;
+    ball.vy *= -1;
+  } else {
+    ball.x = lastX;
+    ball.vx *= -1;
+  }
+  return true;
 }
 
 function shape(x, y, w, h, r, fill, outline) {
@@ -431,7 +448,7 @@ function draw() {
       shape(x, y, w, h, 6, null, '#6983a029');
     } else if (state === 'leaf') {
       shape(x, y + 3, w, h, 6, '#05091280');
-      shape(x, y, w, h, 6, tile.power?.color ?? color);
+      shape(x, y, w, h, 6, tile.power ? powerBrickColor : color);
       shape(x + 2, y + 2, w - 4, h - 4, 4, null, '#cadaeb35');
     } else {
       shape(x, y, w, h, 6, '#253040', '#596b80');
@@ -440,9 +457,19 @@ function draw() {
       ctx.fillRect(x + 5, y + h - 6, (w - 10) * Math.max(0, (tile.until - time) / 13), 2);
     }
   }
+  for (const wall of wallsByLevel[level]) {
+    shape(wall.x, wall.y, wall.w, wall.h, 4, '#344454', '#8594a5');
+    shape(wall.x + 4, wall.y + 4, wall.w - 8, 2, 1, '#6d8195');
+  }
   for (const pickup of pickups) {
     shape(pickup.x - pickupRadius, pickup.y - pickupRadius,
       pickupRadius * 2, pickupRadius * 2, 8, pickup.color, '#0a121e');
+    ctx.fillStyle = '#111c2a';
+    ctx.font = 'bold 15px system-ui';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pickup.symbol, pickup.x, pickup.y);
+    ctx.textBaseline = 'alphabetic';
   }
   for (const p of particles) {
     ctx.globalAlpha = Math.min(1, p.life * 4);

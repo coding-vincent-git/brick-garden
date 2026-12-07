@@ -40,16 +40,18 @@ The gold bar on an exposed root shows the remaining regrowth time. The clock adv
 
 ## Power-ups
 
-Colored power-up bricks release a pickup on their first hit. Catch it with the paddle. A brick that regrows keeps its ordinary appearance after releasing its power-up.
+Light blue-gray bricks release a pickup on their first hit. Its symbol identifies the effect. Catch it with the paddle. A brick that regrows keeps its ordinary appearance after releasing its power-up.
 
-| Color | Effect |
+| Symbol | Effect |
 | --- | --- |
-| Blue | Widens the paddle for 12 seconds |
-| Purple | Slows the ball by 35% for 12 seconds |
-| Tan | Adds a reserve ball, up to five |
-| Green | Launches two more balls, up to five in play |
+| ↔ | Widens the paddle for 12 seconds |
+| ◷ | Slows the ball by 35% for 12 seconds |
+| + | Adds a reserve ball, up to five |
+| ×3 | Launches two extra balls, or four in Relaxed mode |
 
 Catching another pickup of the same timed type refreshes that effect. Pause freezes the timers. Lose a reserve ball only when all balls in play have fallen. A new garden resets timed effects and keeps any remaining reserves.
+
+Each garden adds a different arrangement of permanent walls, from one barrier in the first garden to three in the last. Balls bounce off their top, bottom, and sides. Falling pickups pass through.
 
 ## Game settings
 
