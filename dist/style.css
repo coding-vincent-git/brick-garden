@@ -113,7 +113,9 @@ dialog::backdrop { background: #070b13b8; }
 .power-wide, .power-ball { flex-basis: 28px; height: 28px; color: #111c2a; font-size: 1rem; font-weight: bold; }
 .power-wide { background: #668da0; }
 .power-ball { background: #9d8776; }
-.live-effects { grid-column: 1 / -1; min-height: 34px; padding: 8px 12px; color: #a8c1dc; font-size: .875rem; }
+.live-effects { grid-column: 1 / -1; min-width: 0; padding: 7px 9px; color: #a8c1dc; font-size: .8125rem; }
+.live-effects span { display: block; height: 1.2em; line-height: 1.2; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#effects-detail { color: #f2d594; }
 .options { display: grid; gap: 8px; }
 .options h2 { margin-bottom: 4px; }
 .options label { color: #adbed2; font-size: 1rem; }

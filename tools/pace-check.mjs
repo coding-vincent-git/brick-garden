@@ -20,7 +20,7 @@ const byId = id => {
 
 const context = createContext({
   document: {
-    activeElement: null, documentElement: element(), getElementById: byId,
+    activeElement: null, addEventListener() {}, documentElement: element(), getElementById: byId,
     createElement: element, createTextNode: () => ({}),
     querySelector: () => byId('field'), querySelectorAll: () => [],
   },

@@ -253,10 +253,14 @@ let stageGrid, drillHits, fractureRadius, stageBrickCount;
 const dirtyBricks = new Set();
 const dirtyWalls = new Set();
 let frameDirty = true;
+let hudDirty = false;
+let chainCount, chainUntil, nextTrailAt;
 let lastCleanupProgress, brickBuckets, wallBuckets;
 let lastBrickSound = -Infinity;
 const sessionRecords = new Map();
 const timeDisplay = byId('run-time');
+const effectsLine = byId('effects-main');
+const chainLine = byId('effects-detail');
 const bestDisplay = byId('best-time');
 const aimControls = byId('aim-controls');
 const routeAim = byId('aim-route');
@@ -414,6 +418,7 @@ function playBrickSound() {
 }
 
 function hud() {
+  hudDirty = false;
   byId('score').textContent = String(score).padStart(4, '0');
   byId('level').textContent = stages[level].classic
     ? `${level - campaignStageCount + 1} / ${classicStageCount}`
@@ -649,7 +654,7 @@ function fillStage() {
   pickups = [];
   spawnedBalls = [];
   rescueReady = false;
-  wideUntil = noticeUntil = 0;
+  wideUntil = noticeUntil = chainCount = chainUntil = nextTrailAt = 0;
   pickupNotice = '';
   paddle.width = paddleWidth;
   paddle.x = openingGate ? openingGate.x + openingGate.w / 2 : starter ? starter.x + starter.w / 2 : entranceX;
@@ -895,19 +900,28 @@ window.addEventListener('keydown', event => {
 window.addEventListener('keyup', event => {
   if (keys.delete(event.code)) updateKeyboardDirection(event.timeStamp);
 });
-window.addEventListener('blur', () => {
+function pauseOnFocusLoss() {
   clearKeyboardMovement();
   if (mode === 'play') togglePause();
+}
+window.addEventListener('blur', pauseOnFocusLoss);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseOnFocusLoss();
 });
 
 /** Break a brick immediately and release its pickup, if it has one. */
 function hit(tile, ball, face) {
+  const before = remainingBricks;
   clearTile(tile);
   if (ball.chainHits > 0 && fractureRadius) fractureAround(tile);
   playBrickSound();
   if (tile.split) spawnSplitBalls(tile, ball, face);
   if (tile.rescue) rescueReady = true;
-  hud();
+  if (tile.split || ball.chainHits > 0) {
+    chainCount = (time < chainUntil ? chainCount : 0) + before - remainingBricks;
+    chainUntil = time + .75;
+  }
+  hudDirty = true;
   const burst = Math.min(balls.length >= 8 ? 3 : 12, 180 - particles.length);
   for (let i = 0; i < burst; i++) {
     const angle = Math.random() * Math.PI * 2;
@@ -974,17 +988,18 @@ function clampBallAngle(angle) {
   return Math.max(-maxBallAngle, Math.min(maxBallAngle, angle));
 }
 
+/** Keep live effects to two fixed lines so a chain cannot resize the board. */
 function updatePowerStatus() {
   const active = [
-    wideUntil > time && `Wide paddle · ${Math.ceil(wideUntil - time)}s`,
-    rescueReady && 'Rescue ready',
-    mode === 'play' && balls.length > 1 && `${balls.length} in play`,
-    noticeUntil > time && pickupNotice,
-    mode === 'play' && cleanupReady() && 'Aim assist ready',
-  ].filter(Boolean).join(' / ');
-  const status = byId('powers');
-  const label = active || 'No active effects';
-  if (status.textContent !== label) status.textContent = label;
+    mode === 'play' && balls.length > 1 && `${balls.length} balls`,
+    rescueReady && 'Rescue',
+    wideUntil > time && `Wide ${Math.ceil(wideUntil - time)}s`,
+  ].filter(Boolean).join(' · ');
+  const detail = time < chainUntil && chainCount >= 5 ? `Chain ×${chainCount}` :
+    mode === 'play' && cleanupReady() ? 'Aim assist ready' :
+    noticeUntil > time ? pickupNotice : '';
+  if (effectsLine.textContent !== (active || 'No active effects')) effectsLine.textContent = active || 'No active effects';
+  if (chainLine.textContent !== detail) chainLine.textContent = detail;
 }
 
 /** Pickups fall only with the ball in play. Timed effects refresh on pickup. */
@@ -1015,10 +1030,7 @@ function step(dt) {
   const previousPaddleX = paddle.x;
   if (mode !== 'play' && mode !== 'serve') return;
   moveByKeyboard(dt);
-  if (mode === 'play') {
-    elapsed += dt;
-    updateClock();
-  }
+  if (mode === 'play') elapsed += dt;
   time += dt;
   if (mode === 'play') updatePickups(dt);
   const nextWidth = time < wideUntil ? 226 : paddleWidth;
@@ -1026,7 +1038,6 @@ function step(dt) {
     paddle.width = nextWidth;
     move(paddle.x);
   }
-  updatePowerStatus();
   for (const p of particles) {
     p.x += p.vx * dt;
     p.y += p.vy * dt;
@@ -1042,7 +1053,10 @@ function step(dt) {
   balls.push(...spawnedBalls);
   spawnedBalls = [];
   balls = balls.filter(ball => ball.y <= height + radius);
-  if (balls.length) return;
+  if (balls.length) {
+    sampleTrails();
+    return;
+  }
   pickups = [];
   lives--;
   hud();
@@ -1050,6 +1064,17 @@ function step(dt) {
   else {
     dockBall();
     show('serve');
+  }
+}
+
+// Use simulation time so a 120 Hz screen keeps the same trail length as 60 Hz.
+function sampleTrails() {
+  if (time < nextTrailAt) return;
+  nextTrailAt = time + 1 / 60;
+  for (const [index, ball] of balls.entries()) {
+    const limit = balls.length < 8 ? 7 : index < 5 ? 3 : 0;
+    if (limit) ball.trail.push({ x: ball.x, y: ball.y });
+    if (ball.trail.length > limit) ball.trail.splice(0, ball.trail.length - limit);
   }
 }
 
@@ -1504,14 +1529,8 @@ function draw() {
     ctx.fillRect(p.x, p.y, 3, 3);
   }
   ctx.globalAlpha = 1;
-  for (const [index, ball] of balls.entries()) {
-    const { trail } = ball;
-    const trailLimit = balls.length < 8 ? 7 : index < 5 ? 3 : 0;
-    if (mode === 'play' && trailLimit) {
-      trail.push({ x: ball.x, y: ball.y });
-    }
-    if (trail.length > trailLimit) trail.splice(0, trail.length - trailLimit);
-    trail.forEach((point, i) => {
+  for (const ball of balls) {
+    ball.trail.forEach((point, i) => {
       ctx.globalAlpha = .045 * i;
       shape(point.x - 4, point.y - 4, 8, 8, 4, '#b2cee8');
     });
@@ -1539,6 +1558,12 @@ function frame(now) {
   while (accumulation >= 1 / 240) {
     step(1 / 240);
     accumulation -= 1 / 240;
+  }
+  // Commit DOM updates once per display frame, even when a chain hits many cells.
+  if (hudDirty) hud();
+  if (frameDirty || mode === 'play' || mode === 'serve') {
+    updateClock();
+    updatePowerStatus();
   }
   resizeRaster();
   if (frameDirty || mode === 'play' || mode === 'serve') {
