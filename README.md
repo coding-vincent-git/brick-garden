@@ -42,6 +42,8 @@ Collision checks use horizontal bands to limit the number of blocks tested per b
 
 ## Power-ups
 
+A brick marked with a mint stripe arms a one-use barrier across the bottom of the board. It reflects one missed ball without spending a reserve. The barrier does not stack and resets when the stage changes.
+
 Light blue-gray bricks release a pickup on their first hit. Its symbol identifies the effect. Catch it with the paddle.
 
 | Symbol | Effect |

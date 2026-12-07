@@ -9,6 +9,7 @@ const byId = id => document.getElementById(id);
 const { width, height } = canvas;
 // A ball must fit through the gap left by a single broken wall square.
 const radius = 6;
+const rescueColor = '#a1dcc5';
 const paddleWidth = 164;
 const paddle = { x: width / 2, y: height - 41, width: paddleWidth, height: 15 };
 const powerUps = [
@@ -123,6 +124,7 @@ const tapSpeedRatio = .22;
 // The stage clock runs during play and while serving. Overlays freeze it.
 let tiles, wallBlocks, level, score, lives, mode, previousMode, time, particles, balls;
 let pickups, wideUntil, pickupNotice, noticeUntil;
+let rescueReady;
 let spawnedBalls;
 let elapsed, recordKey, bestTime, audioContext;
 let stageStart, aimAngle, remainingBricks;
@@ -423,9 +425,15 @@ function fillStage() {
     const relay = findRelay(starter);
     if (relay) relay.split = true;
   }
+  // Put a few rescue bricks near the lower edge, separate from split bricks.
+  for (const fraction of [.2, .5, .8]) {
+    const column = Math.floor(columns * fraction);
+    const row = grid.findLast(line => line[column] && !line[column].split);
+    if (row) row[column].rescue = true;
+  }
   const dropSpacing = runOptions.relaxed ? 3 : 5;
   tiles.forEach((tile, index) => {
-    if (!tile.split && !tile.power && (index + level) % dropSpacing === 0) {
+    if (!tile.split && !tile.rescue && !tile.power && (index + level) % dropSpacing === 0) {
       tile.power = powerUps[Math.floor((index + level) / dropSpacing) % powerUps.length];
     }
   });
@@ -437,6 +445,7 @@ function fillStage() {
   particles = [];
   pickups = [];
   spawnedBalls = [];
+  rescueReady = false;
   wideUntil = noticeUntil = 0;
   pickupNotice = '';
   paddle.width = paddleWidth;
@@ -611,6 +620,7 @@ function hit(tile, ball, face) {
   remainingBricks--;
   playBrickSound();
   if (tile.split) spawnSplitBalls(tile, ball, face);
+  if (tile.rescue) rescueReady = true;
   score += 35;
   hud();
   const burst = Math.min(balls.length >= 8 ? 3 : 12, 180 - particles.length);
@@ -659,6 +669,7 @@ function clampBallAngle(angle) {
 function updatePowerStatus() {
   const active = [
     wideUntil > time && `Wide paddle · ${Math.ceil(wideUntil - time)}s`,
+    rescueReady && 'Rescue ready',
     mode === 'play' && balls.length > 1 && `${balls.length} in play`,
     noticeUntil > time && pickupNotice,
   ].filter(Boolean).join(' / ');
@@ -779,6 +790,16 @@ function advanceBall(ball, dt, previousPaddleX) {
     ball.y = paddle.y - radius;
     ball.vx = Math.sin(angle) * speed;
     ball.vy = -Math.cos(angle) * speed;
+  }
+  // Consume the barrier on the first descending ball that crosses it.
+  const rescueY = height - 16 - radius;
+  if (rescueReady && ball.vy > 0 && lastY <= rescueY && ball.y >= rescueY) {
+    ball.y = rescueY;
+    ball.vy = -ball.vy;
+    rescueReady = false;
+    pickupNotice = 'Ball rescued';
+    noticeUntil = time + 2;
+    return;
   }
   const band = Math.floor(ball.y / collisionBand);
   const wall = closestBlock(ball, wallBandsByY[band] ?? [], block => block.hp > 0);
@@ -929,6 +950,7 @@ function drawAimGuide() {
 function draw() {
   ctx.drawImage(backdrop, 0, 0);
   shape(15.5, 15.5, width - 31, height - 31, 10, null, '#647f9e70');
+  if (rescueReady) shape(16, height - 18, width - 32, 4, 2, rescueColor);
   for (const tile of tiles) {
     if (tile.cleared) continue;
     drawBlock(tile, tile.power ? powerBrickColor : tile.color);
@@ -943,6 +965,10 @@ function draw() {
         ctx.strokeStyle = '#f2d594';
         ctx.strokeRect(tile.x + 2, tile.y + 2, tile.w - 4, tile.h - 4);
       }
+    }
+    if (tile.rescue) {
+      ctx.fillStyle = rescueColor;
+      ctx.fillRect(tile.x + 3, tile.y + tile.h - 6, tile.w - 6, 3);
     }
   }
   for (const block of wallBlocks) {
