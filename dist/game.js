@@ -48,56 +48,56 @@ const stages = [
     name: 'Estuary',
     columns: 66,
     contains: (x, y) => y < .89 - .11 * x * x && Math.abs(x - .22 * Math.sin(y * 4)) > .075 + y * .1,
-    walls: [[[-3, 7], [-3, 15], [1, 19]], [[75, 7], [75, 14], [71, 18]]],
+    walls: [[[-3, 5], [-4, 11], [-3, 17], [0, 21]], [[78, 5], [79, 12], [77, 18], [74, 21]]],
   },
   {
     name: 'Drift Islands',
     sideRoute: 'left',
     contains: (x, y) => circle(x, y, -.48, .43, .53, .46) || circle(x, y, .51, .52, .48, .44),
-    walls: [[[1, 9], [3, 17], [10, 22]], [[53, 5], [64, 8], [72, 15]]],
+    walls: [[[73, 3], [77, 7], [79, 14], [77, 21]]],
   },
   {
     name: 'Ridgefall',
     contains: (x, y) => y > .08 + .18 * x && y < .68 + .28 * x + .08 * Math.cos(x * 7),
-    walls: [[[2, 8], [10, 11], [19, 16]], [[59, 21], [67, 20], [73, 15]]],
+    walls: [[[-2, 5], [-1, 12], [1, 17]], [[77, 5], [78, 10], [76, 16], [73, 20]]],
   },
   {
     name: 'Tidal Pools',
     contains: (x, y) => y < .92 - .16 * x * x &&
       !circle(x, y, -.55, .46, .2, .23) && !circle(x, y, .09, .27, .24, .19) &&
       !circle(x, y, .53, .57, .18, .23),
-    walls: [[[9, 7], [12, 12], [19, 14]], [[52, 10], [57, 16], [66, 18]]],
+    walls: [[[-1, 5], [-2, 12], [0, 18], [4, 21]], [[74, 7], [77, 13], [76, 19]]],
   },
   {
     name: 'Crescent Reach',
     sideRoute: 'right',
     contains: (x, y) => circle(x, y, 0, .38, 1.05, .58) && !circle(x, y, .28, .62, .67, .36),
-    walls: [[[3, 12], [7, 18], [17, 20]], [[57, 5], [65, 8], [71, 14]]],
+    walls: [[[1, 3], [-2, 9], [-2, 15], [1, 21]]],
   },
   {
     name: 'Three Inlets',
     contains: (x, y) => y < .93 - .12 * x * x && [ -.62, -.05, .55 ].every((mouth, i) =>
       y < .27 + i * .13 || Math.abs(x - mouth - .15 * Math.sin(y * 5 + i)) > .06 + y * .035),
-    walls: [[[8, 9], [13, 15], [20, 18]], [[35, 6], [40, 10], [44, 15]], [[59, 20], [66, 18], [71, 13]]],
+    walls: [[[-3, 5], [-4, 12], [-2, 19]], [[75, 4], [79, 10], [78, 17], [75, 21]]],
   },
   {
     name: 'Atoll',
     contains: (x, y) => circle(x, y, 0, .48, 1.04, .55) && !circle(x, y, -.13, .43, .44, .24) &&
       !(y > .64 && Math.abs(x + .44 + y * .13) < .08),
-    walls: [[[21, 8], [28, 5], [40, 5], [49, 8]], [[3, 17], [8, 22], [17, 24]], [[58, 23], [66, 20], [71, 15]]],
+    walls: [[[4, 4], [0, 9], [-1, 15], [2, 20]], [[72, 5], [76, 10], [77, 16], [75, 20]]],
   },
   {
     name: 'Soft Arch',
     sideRoute: 'left',
     contains: (x, y) => y > .04 + .18 * x * x && y < .92 - .1 * x * x &&
       (y < .37 + .65 * x * x || Math.abs(x) > .64),
-    walls: [[[5, 12], [8, 18], [15, 22]], [[28, 10], [35, 7], [43, 7], [50, 11]], [[61, 23], [68, 20], [72, 15]]],
+    walls: [[[74, 4], [78, 9], [79, 15], [76, 20]]],
   },
   {
     name: 'Braided Channel',
     contains: (x, y) => y < .94 - .13 * x * x && Math.abs(x - .27 * Math.sin(y * 8)) > .11 &&
       !(x < -.47 && y > .55 && y < .62 + Math.abs(x) * .09),
-    walls: [[[18, 4], [25, 8], [37, 10]], [[29, 13], [23, 18], [20, 22]], [[51, 22], [61, 20], [69, 16]]],
+    walls: [[[-2, 4], [-4, 11], [-1, 18], [2, 21]], [[76, 7], [78, 13], [75, 20]]],
   },
   {
     name: 'Delta Basin',
@@ -105,7 +105,7 @@ const stages = [
       (y < .32 || Math.abs(x - (y - .45) * .59) > .07) &&
       (y < .46 || Math.abs(x + y * .84 - .29) > .07) &&
       !circle(x, y, .63, .34, .18, .16),
-    walls: [[[0, 8], [6, 15], [12, 21], [19, 24]], [[34, 8], [39, 12], [43, 17]], [[56, 24], [64, 21], [73, 13]]],
+    walls: [[[0, 4], [-4, 10], [-4, 17], [0, 22]], [[75, 4], [79, 11], [79, 17], [75, 22]]],
   },
 ];
 const stageTimes = byId('stage-time-list');
@@ -218,7 +218,7 @@ function saveRecord(key, seconds) {
 
 function loadBestTime() {
   // Keep times on the revised course separate from the previous layout.
-  recordKey = `void-breaker:best:fast-lanes:${runOptions.stage}:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
+  recordKey = `void-breaker:best:open-flanks:${runOptions.stage}:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
   bestTime = readRecord(recordKey);
   bestDisplay.textContent = bestTime === undefined ? '—' : formatTime(bestTime);
 }
@@ -393,10 +393,7 @@ function fillStage() {
   sideRoute = makeSideRoute(stage.sideRoute, left, columns);
   routePreviewShown = false;
   routePreviewUntil = 0;
-  // A long outer rampart leaves the middle free for returns and split chains.
-  const rampartColumn = stage.sideRoute === 'left' || (!stage.sideRoute && level % 2) ? 79 : -6;
-  const paths = [...stage.walls, [[rampartColumn, 7], [rampartColumn, 39]]];
-  wallBlocks = buildWalls(paths).filter(wall => !sideRoute || !blocksSideRoute(wall, sideRoute));
+  wallBlocks = buildWalls(stage.walls).filter(wall => !sideRoute || !blocksSideRoute(wall, sideRoute));
   if (sideRoute) addChannelWalls(sideRoute);
   const grid = Array.from({ length: rowCount }, () => Array(columns));
   tiles = [];
@@ -504,8 +501,11 @@ function blocksSideRoute(wall, route) {
 /** Create two real, breakable walls around the ball's vertical approach. */
 function addChannelWalls(route) {
   const hp = level < 4 || runOptions.relaxed ? 2 : wallDurability;
-  for (const x of [route.x - 42, route.x + 28]) {
-    for (let y = route.railY + 28; y <= brickTop + 350; y += wallSize) {
+  const outer = route.x - (route.sign > 0 ? 42 : -28);
+  const inner = route.x + (route.sign > 0 ? 28 : -42);
+  for (const [x, length] of [[outer, 18], [inner, 14]]) {
+    for (let i = 0; i < length; i++) {
+      const y = route.railY + 28 + wallSize * i;
       wallBlocks.push({ x, y, w: wallSize, h: wallSize, hp, maxHp: hp });
     }
   }
@@ -918,7 +918,7 @@ function advanceBall(ball, dt, previousPaddleX) {
   const band = Math.floor(ball.y / collisionBand);
   const wall = closestBlock(ball, wallBandsByY[band] ?? [], block => block.hp > 0);
   if (wall) {
-    bounceOffBlock(ball, wall, lastX, lastY);
+    bounceOffWall(ball, wall, lastX, lastY);
     wall.hp--;
     return;
   }
@@ -938,6 +938,23 @@ function advanceBall(ball, dt, previousPaddleX) {
     const face = bounceOffBlock(ball, tile, lastX, lastY);
     hit(tile, ball, face);
   }
+}
+
+/** Soften downward wall returns and steer edge-bound paths slightly inward. */
+function bounceOffWall(ball, wall, lastX, lastY) {
+  const face = bounceOffBlock(ball, wall, lastX, lastY);
+  if (ball.vy <= 0) return;
+  const speed = Math.hypot(ball.vx, ball.vy);
+  const returnSpeed = face === 'top' ? Math.min(speed, stageBallSpeed()) : speed;
+  const projectedX = ball.x + ball.vx / ball.vy * (paddle.y - radius - ball.y);
+  const edgeInset = paddleWidth * .8;
+  const targetX = Math.max(edgeInset, Math.min(width - edgeInset, projectedX));
+  const angle = Math.atan2(ball.vx, ball.vy);
+  const targetAngle = Math.atan2(targetX - ball.x, paddle.y - radius - ball.y);
+  const adjustment = Math.max(-maxAimAssist, Math.min(maxAimAssist, targetAngle - angle));
+  const heading = clampBallAngle(angle + adjustment);
+  ball.vx = Math.sin(heading) * returnSpeed;
+  ball.vy = Math.cos(heading) * returnSpeed;
 }
 
 /** Preserve the player's bounce angle while nudging it toward a late target. */
