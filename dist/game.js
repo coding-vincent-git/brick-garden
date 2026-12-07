@@ -28,19 +28,23 @@ const settings = {
 };
 let runOptions;
 const brickColor = '#466380';
-// Each stage uses a different cluster shape. Nine copies occupy a 3 × 3
-// array of zones, with open lanes between the clusters and walls.
+// Empty zones leave routes around compact clusters without filling every slot.
 const stages = [
-  ['0111111110', '1111111111', '1111111111', '0111111110'],
-  ['1111111111', '1111111111', '0111111110', '0011111100', '0001111000'],
-  ['1101111011', '1111111111', '1111111111', '1111111111', '0111111110'],
+  [0, 1, 3, 4, 5, 7],
+  [0, 1, 2, 4, 5, 6, 8],
+  [0, 1, 2, 3, 4, 5, 7, 8],
+];
+const clusterPatterns = [
+  ['0001111000', '0011111100', '0111111110', '0011111100', '0001111000'],
+  ['0011111100', '0111111110', '1111111111', '1111111111', '0111111110'],
+  ['1111111111', '0111111110', '0011111100', '0001111000', '0000110000'],
 ];
 const brickSize = 52 / 3;
 const wallSize = 14;
 const wallDurability = 3;
 const wallColor = '#778699';
-const clusterColumns = [80, 553, 1026];
-const clusterRows = [55, 226, 546];
+const clusterColumns = [274, 553, 832];
+const clusterRows = [85, 250, 415];
 // Each enclosure wraps one cluster on three sides. The open side changes
 // between stages so every cluster can be reached while its walls are intact.
 const wallsByLevel = [
@@ -56,13 +60,54 @@ let tiles, wallBlocks, level, score, lives, mode, previousMode, time, particles,
 let pickups, wideUntil, slowUntil, pickupNotice, noticeUntil;
 let spawnedBalls;
 let elapsed, recordKey, bestTime, audioContext;
+let stageStart, aimAngle, remainingBricks;
 let lastBrickSound = -Infinity;
 const sessionRecords = new Map();
 const timeDisplay = byId('run-time');
 const bestDisplay = byId('best-time');
+const aimControls = byId('aim-controls');
+const preferenceKey = 'void-breaker:preferences';
+const volumeControl = byId('sound-volume');
+const muteControl = byId('sound-muted');
+const contrastControl = byId('high-contrast');
+const preferences = { volume: 70, muted: false, contrast: false };
+
+try {
+  const saved = JSON.parse(window.localStorage.getItem(preferenceKey));
+  if (saved && typeof saved === 'object') {
+    if (Number.isFinite(saved.volume)) preferences.volume = Math.max(0, Math.min(100, saved.volume));
+    preferences.muted = saved.muted === true;
+    preferences.contrast = saved.contrast === true;
+  }
+} catch {
+  // Default preferences also work without persistent storage.
+}
+volumeControl.value = preferences.volume;
+muteControl.checked = preferences.muted;
+contrastControl.checked = preferences.contrast;
+
+function applyPreferences() {
+  byId('volume-value').textContent = `${preferences.volume}%`;
+  document.documentElement.classList.toggle('high-contrast', preferences.contrast);
+}
+
+for (const control of [volumeControl, muteControl, contrastControl]) {
+  control.addEventListener('input', () => {
+    preferences.volume = Number(volumeControl.value);
+    preferences.muted = muteControl.checked;
+    preferences.contrast = contrastControl.checked;
+    applyPreferences();
+    try {
+      window.localStorage.setItem(preferenceKey, JSON.stringify(preferences));
+    } catch {
+      // Preferences remain available until the page closes.
+    }
+  });
+}
+applyPreferences();
 
 function formatTime(seconds) {
-  const tenths = Math.floor(seconds * 10);
+  const tenths = Math.floor(seconds * 10 + 1e-8);
   const minutes = String(Math.floor(tenths / 600)).padStart(2, '0');
   const remainder = String(Math.floor(tenths / 10) % 60).padStart(2, '0');
   return `${minutes}:${remainder}.${tenths % 10}`;
@@ -73,32 +118,56 @@ function updateClock() {
   if (timeDisplay.textContent !== label) timeDisplay.textContent = label;
 }
 
-function loadBestTime() {
-  recordKey = `void-breaker:best:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
-  bestTime = sessionRecords.get(recordKey);
+function readRecord(key) {
+  let best = sessionRecords.get(key);
   try {
-    const stored = Number(window.localStorage.getItem(recordKey));
-    if (Number.isFinite(stored) && stored > 0 && (bestTime === undefined || stored < bestTime)) bestTime = stored;
+    const stored = Number(window.localStorage.getItem(key));
+    if (Number.isFinite(stored) && stored > 0 && (best === undefined || stored < best)) best = stored;
   } catch {
     // The session record still works when browser storage is unavailable.
   }
+  return best;
+}
+
+function saveRecord(key, seconds) {
+  sessionRecords.set(key, seconds);
+  try {
+    window.localStorage.setItem(key, String(seconds));
+  } catch {
+    // Keep the record for the current session.
+  }
+}
+
+function loadBestTime() {
+  recordKey = `void-breaker:best:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
+  bestTime = readRecord(recordKey);
   bestDisplay.textContent = bestTime === undefined ? '—' : formatTime(bestTime);
 }
 
-function finishRun() {
+/** Compare this split with the previous record before storing a faster time. */
+function finishStage() {
+  const seconds = elapsed - stageStart;
+  const key = `${recordKey}:stage:${level + 1}`;
+  const previousBest = readRecord(key);
+  const faster = previousBest === undefined || seconds < previousBest;
+  if (faster) saveRecord(key, seconds);
+  const difference = previousBest === undefined ? '' :
+    ` (${faster ? '−' : '+'}${formatTime(Math.abs(seconds - previousBest))})`;
+  const split = `Stage ${level + 1} · ${formatTime(seconds)} · ${faster ? 'New best' : 'vs. best'}${difference}`;
+  byId(`split-${level}`).textContent = `Stage ${level + 1}\n${formatTime(seconds)} · ${faster ? 'New best' : 'vs. best'}${difference}`;
+  if (level === stages.length - 1) finishRun(split);
+  else show('next', 'Stage cleared!', split, 'Next stage');
+}
+
+function finishRun(split) {
   const newBest = bestTime === undefined || elapsed < bestTime;
   if (newBest) {
     bestTime = elapsed;
-    sessionRecords.set(recordKey, elapsed);
-    try {
-      window.localStorage.setItem(recordKey, String(elapsed));
-    } catch {
-      // Keep the record for the current session.
-    }
+    saveRecord(recordKey, elapsed);
     bestDisplay.textContent = formatTime(bestTime);
   }
   const result = newBest ? 'New best' : 'Time';
-  show('won', 'All stages cleared!', `${result} · ${formatTime(elapsed)} · Score ${score}`, 'Play again');
+  show('won', 'All stages cleared!', `${result} · ${formatTime(elapsed)} · Score ${score}\n${split}`, 'Play again');
 }
 
 function unlockAudio() {
@@ -112,7 +181,7 @@ function unlockAudio() {
 }
 
 function playBrickSound() {
-  if (audioContext?.state !== 'running') return;
+  if (preferences.muted || preferences.volume === 0 || audioContext?.state !== 'running') return;
   const now = audioContext.currentTime;
   // Space out simultaneous hits so multiball does not produce a loud burst.
   if (now - lastBrickSound < .032) return;
@@ -122,8 +191,9 @@ function playBrickSound() {
   tone.type = 'triangle';
   tone.frequency.setValueAtTime(1180, now);
   tone.frequency.exponentialRampToValueAtTime(620, now + .045);
-  volume.gain.setValueAtTime(.09, now);
-  volume.gain.exponentialRampToValueAtTime(.001, now + .055);
+  const peak = .09 * preferences.volume / 100;
+  volume.gain.setValueAtTime(peak, now);
+  volume.gain.exponentialRampToValueAtTime(peak / 90, now + .055);
   tone.connect(volume);
   volume.connect(audioContext.destination);
   tone.start(now);
@@ -137,6 +207,7 @@ function playBrickSound() {
 function hud() {
   byId('score').textContent = String(score).padStart(4, '0');
   byId('level').textContent = `${level + 1} / ${stages.length}`;
+  byId('remaining-bricks').textContent = remainingBricks;
   byId('lives').textContent = Array.from({ length: Math.max(3, lives) }, (_, i) => i < lives ? '●' : '○').join(' ');
   byId('lives').setAttribute('aria-label', `${lives} balls left`);
 }
@@ -145,6 +216,7 @@ function hud() {
 function show(next, title = '', description = '', button = '') {
   if (next === 'serve' && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
   mode = next;
+  aimControls.hidden = next !== 'serve';
   for (const control of Object.values(settings)) control.disabled = next !== 'intro';
   byId('overlay').hidden = ['play', 'serve'].includes(next);
   byId('headline').textContent = title;
@@ -189,10 +261,10 @@ function buildEnclosure({ column, row, opening }, brickRows) {
 
 /** Build the stage's brick grid and destructible walls. */
 function fillStage() {
-  const pattern = runOptions.dense
-    ? [...stages[level].map(() => '1111111111'), '0111111110']
-    : stages[level];
   tiles = clusterRows.flatMap((top, zoneRow) => clusterColumns.flatMap((left, zoneCol) => {
+    if (!stages[level].includes(zoneRow * clusterColumns.length + zoneCol)) return [];
+    const outline = clusterPatterns[(level + zoneRow + zoneCol) % clusterPatterns.length];
+    const pattern = runOptions.dense ? [...outline, '0011111100'] : outline;
     const cluster = pattern.flatMap((row, r) => [...row].flatMap((cell, c) =>
       cell === '1' ? [{
         x: left + c * brickSize, y: top + r * brickSize,
@@ -202,7 +274,7 @@ function fillStage() {
     cluster.at(-1 - (zoneRow + zoneCol + level) % 4).split = true;
     return cluster;
   }));
-  wallBlocks = wallsByLevel[level].flatMap(enclosure => buildEnclosure(enclosure, pattern.length));
+  wallBlocks = wallsByLevel[level].flatMap(enclosure => buildEnclosure(enclosure, runOptions.dense ? 6 : 5));
   // Put a multiball brick near the center of the lowest row. Distribute the
   // other types across the board so players can aim for a specific pickup.
   const lowest = tiles.filter(tile => tile.y === tiles.at(-1).y);
@@ -214,6 +286,9 @@ function fillStage() {
     }
   });
   time = 0;
+  stageStart = elapsed;
+  remainingBricks = tiles.length;
+  aimAngle = level % 2 ? -26 : 26;
   particles = [];
   pickups = [];
   spawnedBalls = [];
@@ -237,6 +312,10 @@ function reset() {
   elapsed = 0;
   updateClock();
   loadBestTime();
+  for (let i = 0; i < stages.length; i++) {
+    const best = readRecord(`${recordKey}:stage:${i + 1}`);
+    byId(`split-${i}`).textContent = `Stage ${i + 1}\n${best === undefined ? '—' : `Best · ${formatTime(best)}`}`;
+  }
   fillStage();
   show('intro', 'Ready to play?', 'Clear the bricks. Hit wall segments repeatedly to open a path.', 'Play game');
 }
@@ -246,9 +325,23 @@ function launch() {
   if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
   unlockAudio();
   const [ball] = balls;
-  ball.vx = (level % 2 ? -1 : 1) * 155;
-  ball.vy = -315 - level * 22;
+  const angle = aimAngle * Math.PI / 180;
+  const speed = 351 + level * 20;
+  ball.vx = Math.sin(angle) * speed;
+  ball.vy = -Math.cos(angle) * speed;
   show('play');
+}
+
+function adjustAim(amount) {
+  if (mode !== 'serve') return;
+  aimAngle = Math.max(-65, Math.min(65, aimAngle + amount));
+}
+
+for (const [id, amount] of [['aim-left', -6], ['aim-right', 6]]) {
+  byId(id).onclick = event => {
+    adjustAim(amount);
+    event.currentTarget.blur();
+  };
 }
 
 /** Pause play or serving, then resume whichever mode was active. */
@@ -302,6 +395,10 @@ canvas.addEventListener('pointerdown', event => {
   if (mode === 'serve') launch();
 });
 window.addEventListener('keydown', event => {
+  if (mode === 'serve' && ['KeyQ', 'KeyE'].includes(event.code) && !event.target.matches?.('input, select')) {
+    event.preventDefault();
+    adjustAim(event.code === 'KeyQ' ? -3 : 3);
+  }
   if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(event.code)) {
     event.preventDefault();
     keys.add(event.code);
@@ -323,6 +420,7 @@ window.addEventListener('blur', () => {
 function hit(tile, ball, face) {
   if (tile.power) pickups.push({ ...tile.power, x: tile.x + tile.w / 2, y: tile.y + tile.h });
   tile.cleared = true;
+  remainingBricks--;
   playBrickSound();
   if (tile.split) spawnSplitBalls(ball, face);
   score += 35;
@@ -335,10 +433,7 @@ function hit(tile, ball, face) {
       life: .25 + Math.random() * .28, color: tile.power ? powerBrickColor : brickColor,
     });
   }
-  if (tiles.every(brick => brick.cleared)) {
-    if (level === stages.length - 1) finishRun();
-    else show('next', 'Stage cleared!', 'The next stage is ready.', 'Next stage');
-  }
+  if (remainingBricks === 0) finishStage();
 }
 
 function ballLimit() {
@@ -570,8 +665,44 @@ function drawBlock(block, color) {
   const { x, y, w, h } = block;
   ctx.fillStyle = color;
   ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = '#142235';
+  ctx.strokeStyle = preferences.contrast ? '#07101b' : '#142235';
   ctx.strokeRect(x + .5, y + .5, w - 1, h - 1);
+}
+
+function drawWall(block) {
+  drawBlock(block, preferences.contrast ? '#e0e8ed' : wallColor);
+  const { x, y } = block;
+  if (preferences.contrast || block.hp < wallDurability) {
+    ctx.strokeStyle = preferences.contrast ? '#152132' : '#344454';
+    ctx.beginPath();
+    ctx.moveTo(x + 3, y + 2);
+    ctx.lineTo(x + 8, y + 6);
+    ctx.lineTo(x + 6, y + 9);
+    ctx.lineTo(x + 11, y + 12);
+    if (block.hp === 1) {
+      ctx.moveTo(x + 8, y + 6);
+      ctx.lineTo(x + 12, y + 4);
+      ctx.moveTo(x + 6, y + 9);
+      ctx.lineTo(x + 2, y + 12);
+    }
+    ctx.stroke();
+  }
+}
+
+/** Show the initial trajectory up to the first edge of the playfield. */
+function drawAimGuide() {
+  const [ball] = balls;
+  const angle = aimAngle * Math.PI / 180;
+  const dx = Math.sin(angle);
+  const dy = -Math.cos(angle);
+  const edge = dx > 0 ? width - 16 - radius : 16 + radius;
+  const length = Math.min(156, dx === 0 ? Infinity : (edge - ball.x) / dx);
+  ctx.fillStyle = preferences.contrast ? '#fff2a8' : '#a4c6e4';
+  for (let step = 18; step <= length; step += 13) {
+    ctx.beginPath();
+    ctx.arc(ball.x + dx * step, ball.y + dy * step, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 function draw() {
@@ -580,13 +711,17 @@ function draw() {
   for (const tile of tiles) {
     if (tile.cleared) continue;
     drawBlock(tile, tile.power ? powerBrickColor : brickColor);
+    if (remainingBricks <= 8 || preferences.contrast) {
+      ctx.strokeStyle = remainingBricks <= 8 ? '#f2d594' : '#aac9e8';
+      ctx.strokeRect(tile.x + 1.5, tile.y + 1.5, tile.w - 3, tile.h - 3);
+    }
     if (tile.split) {
       ctx.fillStyle = '#b4c9de';
       ctx.fillRect(tile.x + tile.w / 2 - 2.5, tile.y + tile.h / 2 - 2.5, 5, 5);
     }
   }
   for (const block of wallBlocks) {
-    if (block.hp > 0) drawBlock(block, wallColor);
+    if (block.hp > 0) drawWall(block);
   }
   for (const pickup of pickups) {
     shape(pickup.x - pickupRadius, pickup.y - pickupRadius,
@@ -615,15 +750,17 @@ function draw() {
       shape(point.x - 4, point.y - 4, 8, 8, 4, '#b2cee8');
     });
     ctx.globalAlpha = 1;
-    shape(ball.x - radius, ball.y - radius, radius * 2, radius * 2, radius, '#d8e6f3');
+    shape(ball.x - radius, ball.y - radius, radius * 2, radius * 2, radius,
+      preferences.contrast ? '#fff2a8' : '#d8e6f3', preferences.contrast ? '#111924' : undefined);
   }
   shape(paddle.x - paddle.width / 2, paddle.y, paddle.width, paddle.height, 7, '#809bb8');
   shape(paddle.x - paddle.width / 2 + 7, paddle.y + 3, paddle.width - 14, 2, 1, '#c6d9ee9e');
   if (mode === 'serve') {
+    drawAimGuide();
     ctx.fillStyle = '#dbe6f3';
     ctx.font = 'bold 24px system-ui';
     ctx.textAlign = 'center';
-    ctx.fillText('Press Space or tap to launch', width / 2, paddle.y - 72);
+    ctx.fillText('Space or tap to launch', width / 2, paddle.y - 182);
   }
 }
 

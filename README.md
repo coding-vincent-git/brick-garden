@@ -10,6 +10,7 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 | --- | --- |
 | Move the paddle | Left and right arrow keys, A and D, or touch |
 | Get ready | Play game or Space |
+| Aim a waiting ball | Q and E, or the aim buttons. A dotted guide shows the launch direction. |
 | Launch a waiting ball | Space or tap the board |
 | Pause or resume | P, Escape, or the Pause button |
 | Restart the run | Restart stage |
@@ -31,9 +32,9 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 
 ## Bricks and walls
 
-The timer counts only while balls are in play. Waiting to launch, pausing, and reading the stage-clear screen do not add time. Clearing all three stages records a best time in local browser storage for the selected layout, difficulty, and keyboard paddle speed. A brief synthesized sound plays when a brick breaks.
+The timer counts only while balls are in play. Waiting to launch, pausing, and reading the stage-clear screen do not add time. Each completed stage displays its time and difference from its previous best. Stage and full-run records use local browser storage for the selected layout, difficulty, and keyboard paddle speed.
 
-All bricks break in one hit. Each of the nine brick clusters contains one split brick marked with a pale square. It sends two new balls away from the point of impact, up to the active-ball limit. Every wall is one square thick. Each wall square takes three hits, and surviving wall squares do not block progression.
+All bricks break in one hit. Each cluster contains one split brick marked with a pale square. It sends two new balls away from the point of impact, up to the active-ball limit. The last eight bricks are outlined. Each wall square takes three hits and shows more cracks as it weakens. Surviving wall squares do not block progression.
 
 ## Power-ups
 
@@ -54,9 +55,11 @@ Destructible walls surround selected brick clusters on three sides. Stage one ha
 
 Before starting a run, choose Classic or Dense brick layouts. Dense fills the gaps and adds a row to each cluster. Relaxed difficulty increases the number of power-up bricks and raises the active-ball cap from five to nine, with four extra balls per multiball pickup. Keyboard paddle speed can be set to 650, 850, or 1050 canvas pixels per second. Restart run returns to the settings screen.
 
+High contrast adds stronger ball and brick outlines and a visible pattern on intact wall squares. Sound volume and mute control the synthesized brick sound. These three preferences can be changed during play and are saved locally.
+
 ## Modify the game
 
-- Edit `stages` in `dist/game.js` to change the cluster shapes. Use `1` for one brick and `0` for a gap. Check spacing between the nine clusters, the walls, and the paddle when changing their dimensions.
+- Edit `stages` in `dist/game.js` to choose occupied zones and `clusterPatterns` to change their silhouettes. Use `1` for one brick and `0` for a gap. Check spacing between the clusters, walls, and paddle when changing their dimensions.
 - Edit `wallsByLevel` to place walls and `wallDurability` to set hits per wall square.
 - To tune difficulty, adjust the launch velocities in `launch()` or the paddle bounce angle and speed cap in `step()`.
 - Run `node --check dist/game.js` to check JavaScript syntax. For a browser smoke test, launch a ball, clear a brick in one hit, then hit a wall square three times and check that a gap opens.

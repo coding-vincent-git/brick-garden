@@ -24,6 +24,10 @@
         </div>
       </div>
       <div class="board-footer"><span> <b>◀ ▶</b> Move paddle</span><span><b>SPACE</b> Launch ball</span></div>
+      <div id="aim-controls" class="aim-controls" aria-label="Launch angle" hidden>
+        <button id="aim-left" type="button">Aim left <kbd>Q</kbd></button>
+        <button id="aim-right" type="button">Aim right <kbd>E</kbd></button>
+      </div>
     </section>
     <!-- game.js updates the scoreboard by ID as game state changes. -->
     <aside>
@@ -31,6 +35,11 @@
         <div class="score"><span class="label">SCORE</span><strong id="score">0000</strong></div>
         <div class="numbers"><div><span class="label">STAGE</span><strong id="level">1 / 3</strong></div><div><span class="label">BALLS LEFT</span><strong id="lives" aria-label="3 balls left">● ● ●</strong></div></div>
         <div class="numbers times"><div><span class="label">TIME</span><strong id="run-time">00:00.0</strong></div><div><span class="label">BEST TIME</span><strong id="best-time">—</strong></div></div>
+        <div class="numbers times"><div><span class="label">BRICKS LEFT</span><strong id="remaining-bricks"></strong></div></div>
+      </section>
+      <section class="panel guide splits" aria-labelledby="splits-title">
+        <h2 id="splits-title">Stage times</h2>
+        <p id="split-0"></p><p id="split-1"></p><p id="split-2"></p>
       </section>
       <section class="panel guide options" aria-labelledby="options-title">
         <h2 id="options-title">Game settings</h2>
@@ -50,6 +59,10 @@
           <option value="850" selected>Fast</option>
           <option value="1050">Very fast</option>
         </select>
+        <label for="sound-volume">Sound volume <output id="volume-value">70%</output></label>
+        <input id="sound-volume" type="range" min="0" max="100" step="5" value="70">
+        <label><input id="sound-muted" type="checkbox"> Mute sound</label>
+        <label><input id="high-contrast" type="checkbox"> High contrast</label>
         <button id="restart" type="button">Restart run</button>
       </section>
       <section class="panel guide">

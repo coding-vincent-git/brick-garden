@@ -37,6 +37,15 @@ aside { display: grid; gap: 14px; }
 .numbers strong { display: block; margin-top: 6px; }
 .times { border-top: 1px solid #344960; }
 .times strong { color: #c1d4e9; font-variant-numeric: tabular-nums; }
+#description, .splits p { white-space: pre-line; }
+.splits p { margin-top: 8px; color: #c1d4e9; font-variant-numeric: tabular-nums; }
+.aim-controls { display: flex; justify-content: center; gap: 10px; padding: 0 8px 12px; }
+.aim-controls[hidden] { display: none; }
+.options input { accent-color: #a8c1dc; }
+.options input[type="range"] { width: 100%; }
+.options output { margin-left: 5px; color: #c1d4e9; }
+.high-contrast .panel, .high-contrast .game { border-color: #8ca8c3; }
+.high-contrast .label, .high-contrast .sample p, .high-contrast .options label { color: #e5f0fe; }
 #lives { color: #b7c8dc; white-space: nowrap; }
 .guide { padding: 17px; }
 .guide h2 { font-size: 1.6rem; margin-bottom: 14px; }
