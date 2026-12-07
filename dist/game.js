@@ -243,8 +243,10 @@ let rescueReady;
 let spawnedBalls;
 let elapsed, recordKey, bestTime, audioContext;
 let stageStart, aimAngle, remainingBricks;
-let brickGrid, brickLayerInvalid = true, brickLayerContrast;
+let stageArtInvalid = true;
 const dirtyBricks = new Set();
+const dirtyWalls = new Set();
+let frameDirty = true;
 let lastCleanupProgress, brickBuckets, wallBuckets;
 let lastBrickSound = -Infinity;
 const sessionRecords = new Map();
@@ -277,6 +279,7 @@ muteControl.checked = preferences.muted;
 contrastControl.checked = preferences.contrast;
 
 function applyPreferences() {
+  frameDirty = true;
   byId('volume-value').textContent = `${preferences.volume}%`;
   document.documentElement.classList.toggle('high-contrast', preferences.contrast);
 }
@@ -418,6 +421,7 @@ function hud() {
 function show(next, title = '', description = '', button = '') {
   if (next === 'serve' && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
   mode = next;
+  frameDirty = true;
   aimControls.closest('.game').dataset.mode = next;
   if (next !== 'play' && next !== 'serve') clearKeyboardMovement();
   touchStart = null;
@@ -541,9 +545,9 @@ function fillStage() {
     buildWalls([...stage.walls, shell]).filter(wall => !sideRoute || !blocksSideRoute(wall, sideRoute));
   if (sideRoute) addChannelWalls(sideRoute);
   const grid = Array.from({ length: rowCount }, () => Array(columns));
-  brickGrid = grid;
-  brickLayerInvalid = true;
+  stageArtInvalid = true;
   dirtyBricks.clear();
+  dirtyWalls.clear();
   tiles = [];
   for (let row = 0; row < rowCount; row++) {
     for (let column = 0; column < columns; column++) {
@@ -874,7 +878,7 @@ function hit(tile, ball, face) {
   dirtyBricks.add(tile);
   lastCleanupProgress = elapsed;
   remainingBricks--;
-  if (remainingBricks === 8) brickLayerInvalid = true;
+  if (remainingBricks === 8) stageArtInvalid = true;
   playBrickSound();
   if (tile.split) spawnSplitBalls(tile, ball, face);
   if (tile.rescue) rescueReady = true;
@@ -1089,7 +1093,10 @@ function advanceBall(ball, dt, previousPaddleX) {
   const wall = closestBlock(ball, wallBuckets[band]?.[column] ?? [], block => block.hp > 0);
   if (wall) {
     bounceOffWall(ball, wall, lastX, lastY);
-    if (wall.breakable) wall.hp--;
+    if (wall.breakable) {
+      wall.hp--;
+      dirtyWalls.add(wall);
+    }
     return;
   }
   const tile = closestBlock(ball, brickBuckets[band]?.[column] ?? [], brick => !brick.cleared);
@@ -1203,37 +1210,39 @@ for (let y = 24; y < height; y += 16) {
   for (let x = 24; x < width; x += 16) bg.fillRect(x, y, 1.2, 1.2);
 }
 
-/** Draw each touching square with a solid fill and a thin interior seam. */
-function drawBlock(block, color, context = ctx) {
-  const { x, y, w, h } = block;
-  context.fillStyle = color;
-  context.fillRect(x, y, w, h);
-  context.strokeStyle = preferences.contrast ? '#07101b' : '#142235';
-  context.strokeRect(x + .5, y + .5, w - 1, h - 1);
+// Stage art uses device-pixel coordinates. Adjacent cells round the same edge,
+// so a cleared cell can be erased without repainting any of its neighbors.
+function pixelBounds({ x, y, w, h }) {
+  const left = Math.round(x * rasterX);
+  const top = Math.round(y * rasterY);
+  return [left, top, Math.round((x + w) * rasterX) - left, Math.round((y + h) * rasterY) - top];
 }
 
-function drawWall(block) {
+function drawBlock([x, y, w, h], color, context) {
+  context.fillStyle = color;
+  const seam = Math.min(w, h) >= 3 ? 1 : 0;
+  context.fillRect(x, y, w - seam, h - seam);
+  // A hard one-pixel gap would swallow tiny Classic cells on narrow displays.
+  if (!seam && (w > 1 || h > 1)) {
+    context.globalAlpha = Math.min(w, h) === 1 ? .16 : .28;
+    context.fillStyle = '#08101b';
+    if (w > 1) context.fillRect(x + w - 1, y, 1, h);
+    if (h > 1) context.fillRect(x, y + h - 1, w - Number(w > 1), 1);
+    context.globalAlpha = 1;
+  }
+}
+
+function paintWall(block, bounds) {
+  if (block.hp <= 0) return;
   const color = !preferences.contrast && block.referenceColor ? block.referenceColor : block.breakable
     ? (preferences.contrast ? '#ffd39d' : breakableWallColor)
     : (preferences.contrast ? '#cbd9e8' : wallColor);
-  drawBlock(block, color);
-  if (!block.breakable || block.w < wallSize) return;
-  const { x, y } = block;
-  if (preferences.contrast || block.hp < block.maxHp) {
-    ctx.strokeStyle = preferences.contrast ? '#152132' : '#344454';
-    ctx.beginPath();
-    ctx.moveTo(x + 3, y + 2);
-    ctx.lineTo(x + 8, y + 6);
-    ctx.lineTo(x + 6, y + 9);
-    ctx.lineTo(x + 11, y + 12);
-    if (block.hp === 1) {
-      ctx.moveTo(x + 8, y + 6);
-      ctx.lineTo(x + 12, y + 4);
-      ctx.moveTo(x + 6, y + 9);
-      ctx.lineTo(x + 2, y + 12);
-    }
-    ctx.stroke();
-  }
+  drawBlock(bounds, color, wallContext);
+  const [x, y, w, h] = bounds;
+  if (!block.breakable || w < 3 || h < 3 || (block.hp === block.maxHp && !preferences.contrast)) return;
+  wallContext.fillStyle = preferences.contrast ? '#152132' : '#344454';
+  wallContext.fillRect(x + Math.floor(w / 3), y + Math.floor(h / 3), Math.max(1, Math.floor(w / 3)), 1);
+  if (block.hp === 1 && h > 3) wallContext.fillRect(x + Math.floor(w / 2), y + Math.floor(h / 2), 1, 1);
 }
 
 /** Show the initial trajectory up to the first edge of the playfield. */
@@ -1247,7 +1256,7 @@ function drawAimGuide() {
   ctx.fillStyle = preferences.contrast ? '#fff2a8' : '#a4c6e4';
   for (let step = 18; step <= length; step += 13) {
     ctx.beginPath();
-    ctx.arc(ball.x + dx * step, ball.y + dy * step, 2.8, 0, Math.PI * 2);
+    ctx.arc(ball.x + dx * step, ball.y + dy * step, Math.max(2.8, .8 / displayScale), 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -1277,72 +1286,95 @@ function drawSideRoute() {
 }
 
 const brickLayer = document.createElement('canvas');
-brickLayer.width = width;
-brickLayer.height = height;
+const wallLayer = document.createElement('canvas');
 const brickContext = brickLayer.getContext('2d');
+const wallContext = wallLayer.getContext('2d');
+let rasterX = 1;
+let rasterY = 1;
+let displayScale = 1;
+let rasterDpr = 0;
+let rasterNeedsResize = true;
+let stageArtContrast;
 
-function paintBrick(tile) {
-  if (!tile || tile.cleared) return;
-  drawBlock(tile, tile.power && !stages[level].reference ? powerBrickColor : tile.color, brickContext);
-  if (remainingBricks <= 8 || preferences.contrast) {
-    brickContext.strokeStyle = remainingBricks <= 8 ? '#f2d594' : '#aac9e8';
-    brickContext.strokeRect(tile.x + 1.5, tile.y + 1.5, tile.w - 3, tile.h - 3);
-  }
-  if (tile.split) {
-    const mark = stages[level].reference ? tile.w * .23 : 5;
-    brickContext.fillStyle = '#b4c9de';
-    brickContext.fillRect(tile.x + (tile.w - mark) / 2, tile.y + (tile.h - mark) / 2, mark, mark);
-    if (tile.starter) {
-      brickContext.strokeStyle = '#f2d594';
-      brickContext.strokeRect(tile.x + 2, tile.y + 2, tile.w - 4, tile.h - 4);
+// Physics keeps its authored coordinate space while the three visible layers
+// follow the actual display. Cap raster cost on very large or high-DPI screens.
+new ResizeObserver(() => { rasterNeedsResize = true; }).observe(canvas);
+
+function resizeRaster() {
+  const dpr = window.devicePixelRatio || 1;
+  if (!rasterNeedsResize && dpr === rasterDpr) return;
+  rasterNeedsResize = false;
+  rasterDpr = dpr;
+  const box = canvas.getBoundingClientRect();
+  if (box.width <= 0 || box.height <= 0) return;
+  displayScale = box.width / width;
+  const scale = Math.min(dpr, Math.sqrt(3_200_000 / (box.width * box.height)));
+  const pixelWidth = Math.max(1, Math.round(box.width * scale));
+  const pixelHeight = Math.max(1, Math.round(box.height * scale));
+  if (pixelWidth !== canvas.width || pixelHeight !== canvas.height ||
+      pixelWidth !== brickLayer.width || pixelHeight !== brickLayer.height) {
+    for (const layer of [canvas, brickLayer, wallLayer]) {
+      layer.width = pixelWidth;
+      layer.height = pixelHeight;
     }
+    stageArtInvalid = true;
   }
-  if (tile.rescue) {
+  rasterX = pixelWidth / width;
+  rasterY = pixelHeight / height;
+  ctx.setTransform(rasterX, 0, 0, rasterY, 0, 0);
+  frameDirty = true;
+}
+
+function paintBrick(tile, bounds) {
+  if (tile.cleared) return;
+  const [x, y, w, h] = bounds;
+  const size = Math.min(w, h);
+  const isLast = remainingBricks <= 8;
+  const color = tile.power && !stages[level].reference ? powerBrickColor : tile.color;
+  drawBlock(bounds, isLast && size < 5 ? '#f2d594' : color, brickContext);
+  if ((isLast || preferences.contrast) && size >= 5) {
+    brickContext.strokeStyle = isLast ? '#f2d594' : '#aac9e8';
+    brickContext.strokeRect(x + .5, y + .5, w - 2, h - 2);
+  }
+  if (tile.split && (size >= 2 || tile.starter)) {
+    const mark = Math.max(1, Math.round(size * .23));
+    brickContext.fillStyle = tile.starter ? '#f2d594' : '#d6e5f4';
+    brickContext.fillRect(x + Math.floor((w - mark) / 2), y + Math.floor((h - mark) / 2), mark, mark);
+  }
+  if (tile.rescue && size >= 2) {
     brickContext.fillStyle = rescueColor;
-    const inset = Math.min(3, tile.w / 4);
-    brickContext.fillRect(tile.x + inset, tile.y + tile.h - 2 * inset, tile.w - 2 * inset, inset);
+    brickContext.fillRect(x, y + Math.floor((h - 1) / 2), Math.max(1, w - 1), 1);
   }
 }
 
-// Keep dense brick grids on a separate layer. Patch only cells touched by hits.
-function renderBrickLayer() {
-  if (brickLayerInvalid || brickLayerContrast !== preferences.contrast) {
-    brickContext.clearRect(0, 0, width, height);
-    tiles.forEach(paintBrick);
-    brickLayerInvalid = false;
-    brickLayerContrast = preferences.contrast;
-  } else {
-    for (const tile of dirtyBricks) {
-      const x = Math.floor(tile.x) - 1;
-      const y = Math.floor(tile.y) - 1;
-      const w = Math.ceil(tile.x + tile.w) - x + 1;
-      const h = Math.ceil(tile.y + tile.h) - y + 1;
-      brickContext.save();
-      brickContext.beginPath();
-      brickContext.rect(x, y, w, h);
-      brickContext.clip();
-      brickContext.clearRect(x, y, w, h);
-      for (let row = tile.row - 1; row <= tile.row + 1; row++) {
-        for (let column = tile.column - 1; column <= tile.column + 1; column++) {
-          paintBrick(brickGrid[row]?.[column]);
-        }
-      }
-      brickContext.restore();
+function renderStageArt() {
+  const redraw = stageArtInvalid || stageArtContrast !== preferences.contrast;
+  const layers = [
+    [brickContext, tiles, dirtyBricks, paintBrick],
+    [wallContext, wallBlocks, dirtyWalls, paintWall],
+  ];
+  for (const [context, blocks, dirty, paint] of layers) {
+    if (redraw) context.clearRect(0, 0, canvas.width, canvas.height);
+    for (const block of redraw ? blocks : dirty) {
+      const bounds = pixelBounds(block);
+      if (!bounds[2] || !bounds[3]) continue;
+      if (!redraw) context.clearRect(...bounds);
+      paint(block, bounds);
     }
+    dirty.clear();
   }
-  dirtyBricks.clear();
+  stageArtInvalid = false;
+  stageArtContrast = preferences.contrast;
 }
 
 function draw() {
-  ctx.drawImage(backdrop, 0, 0);
+  ctx.drawImage(backdrop, 0, 0, width, height);
   shape(15.5, 15.5, width - 31, height - 31, 10, null, '#647f9e70');
   if (sideRoute && mode === 'serve' && time < routePreviewUntil) drawSideRoute();
   if (rescueReady) shape(16, height - 18, width - 32, 4, 2, rescueColor);
-  renderBrickLayer();
-  ctx.drawImage(brickLayer, 0, 0);
-  for (const block of wallBlocks) {
-    if (block.hp > 0) drawWall(block);
-  }
+  renderStageArt();
+  ctx.drawImage(brickLayer, 0, 0, width, height);
+  ctx.drawImage(wallLayer, 0, 0, width, height);
   for (const pickup of pickups) {
     shape(pickup.x - pickupRadius, pickup.y - pickupRadius,
       pickupRadius * 2, pickupRadius * 2, 8, pickup.color, '#0a121e');
@@ -1371,7 +1403,9 @@ function draw() {
       shape(point.x - 4, point.y - 4, 8, 8, 4, '#b2cee8');
     });
     ctx.globalAlpha = 1;
-    shape(ball.x - radius, ball.y - radius, radius * 2, radius * 2, radius,
+    // Maintain a visible ball on small screens without enlarging its hitbox.
+    const visibleRadius = Math.max(radius, 2 / displayScale);
+    shape(ball.x - visibleRadius, ball.y - visibleRadius, visibleRadius * 2, visibleRadius * 2, visibleRadius,
       ball.chainHits > 0 || preferences.contrast ? '#fff2a8' : '#d8e6f3',
       preferences.contrast ? '#111924' : undefined);
   }
@@ -1393,7 +1427,11 @@ function frame(now) {
     step(1 / 240);
     accumulation -= 1 / 240;
   }
-  draw();
+  resizeRaster();
+  if (frameDirty || mode === 'play' || mode === 'serve') {
+    draw();
+    frameDirty = false;
+  }
   requestAnimationFrame(frame);
 }
 reset();
