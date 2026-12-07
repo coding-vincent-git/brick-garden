@@ -1,6 +1,6 @@
 # Void Breaker
 
-Void Breaker is a browser arcade game. Break every brick in one hit to advance through three stages. Three hits on the same wall square open a gap.
+Void Breaker is a browser arcade game with ten freely selectable stages. Play a single stage or choose Campaign to play all ten in order. Each brick takes one hit, and three hits on the same wall square open a gap.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 | Aim a waiting ball | Q and E, or the aim buttons. A dotted guide shows the launch direction. |
 | Launch a waiting ball | Space or tap the board |
 | Pause or resume | P, Escape, or the Pause button |
-| Restart the run | Restart stage |
+| Restart the run | Restart run |
 
 ## Source layout
 
@@ -26,7 +26,7 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 
 ## Game loop
 
-`reset()` starts a run at the first stage with four reserve balls in Standard mode. `fillStage()` turns the current layout into tiles and docks the ball. `act()` routes the player's primary action according to the current mode, such as launching, resuming, or advancing.
+`reset()` starts the selected stage with six reserve balls in Standard mode. `fillStage()` turns the current layout into tiles and docks the ball. `act()` routes the player's primary action according to the current mode, such as launching, resuming, or advancing in Campaign.
 
 `frame()` uses the browser's animation callback to schedule drawing. An accumulator feeds `step()` fixed intervals of 1/240 second, keeping collision distances consistent across refresh rates. Each step updates the paddle, stage clock, pickups, particles, and balls. `draw()` paints the latest state using a 1280 × 800 coordinate space. Touch input is scaled to match the displayed board. Keyboard controls move the paddle at 850 canvas pixels per second by default.
 
@@ -43,21 +43,21 @@ Light blue-gray bricks release a pickup on their first hit. Its symbol identifie
 | Symbol | Effect |
 | --- | --- |
 | ↔ | Widens the paddle for 12 seconds |
-| + | Adds a reserve ball, up to six |
+| + | Adds a reserve ball, up to eight |
 
 Catching another pickup of the same timed type refreshes that effect. Pause freezes the timers. Lose a reserve ball only when all balls in play have fallen. A new stage resets timed effects and keeps any remaining reserves.
 
-Destructible walls surround selected brick clusters on three sides. Stage one has one enclosure, stage two has two, and stage three has three. The entrance direction varies by enclosure. Balls can enter through the opening or through a gap they break. Falling pickups pass through walls.
+Destructible walls surround selected brick clusters on three sides. The opening direction and wall arrangement vary by stage. Balls can enter through the opening or through a gap they break. Falling pickups pass through walls.
 
 ## Game settings
 
-Before starting a run, open Game settings to choose Classic or Dense. Dense adds a row to each cluster. Relaxed mode has more power-up bricks and starts with five reserve balls. The active-ball cap is ten in Standard and sixteen in Relaxed. Keyboard paddle speed can be set to 650, 850, or 1050 canvas pixels per second. Times for this course use a separate record from the previous layout.
+Choose any stage before starting a run. Open Game settings to choose Classic or Dense. Dense adds a row to each cluster. Relaxed mode has more power-up bricks, a slower launch, and seven reserve balls. The active-ball cap is ten in Standard and sixteen in Relaxed. Keyboard paddle speed can be set to 650, 850, or 1050 canvas pixels per second. Single stages and Campaign have separate records.
 
 High contrast adds stronger ball and brick outlines and a visible pattern on intact wall squares. Sound volume and mute control the synthesized brick sound. These three preferences can be changed during play and are saved locally.
 
 ## Modify the game
 
 - Edit `stages` in `dist/game.js` to choose occupied zones and `clusterPatterns` to change their silhouettes. Use `1` for one brick and `0` for a gap. Check spacing between the clusters, walls, and paddle when changing their dimensions.
-- Edit `wallsByLevel` to place walls and `wallDurability` to set hits per wall square.
+- Edit each stage's `walls` list to place enclosures and `wallDurability` to set hits per wall square.
 - To tune difficulty, adjust the launch velocities in `launch()` or the paddle bounce angle and speed cap in `step()`.
 - Run `node --check dist/game.js` to check JavaScript syntax. For a browser smoke test, launch a ball, clear a brick in one hit, then hit a wall square three times and check that a gap opens.

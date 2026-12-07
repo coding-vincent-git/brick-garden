@@ -9,7 +9,7 @@ const byId = id => document.getElementById(id);
 const { width, height } = canvas;
 // A ball must fit through the gap left by a single broken wall square.
 const radius = 6;
-const paddleWidth = 144;
+const paddleWidth = 164;
 const paddle = { x: width / 2, y: height - 41, width: paddleWidth, height: 15 };
 const powerUps = [
   { kind: 'wide', symbol: '↔', color: '#668da0' },
@@ -18,39 +18,53 @@ const powerUps = [
 const powerBrickColor = '#7893a9';
 const powerDuration = 12;
 const pickupRadius = 15;
-const maxLives = 6;
+const maxLives = 8;
 const settings = {
+  stage: byId('stage-choice'),
   layout: byId('layout-choice'),
   difficulty: byId('difficulty-choice'),
   paddleSpeed: byId('paddle-speed'),
 };
 let runOptions;
 const brickColor = '#466380';
-// Empty zones leave routes around compact clusters without filling every slot.
+// Three four-slot bands let each stage use its own silhouettes and wall entrances.
 const stages = [
-  [0, 2, 3, 5, 7],
-  [0, 1, 2, 4, 5, 6],
-  [0, 1, 2, 3, 4, 5, 7, 8],
+  { name: 'Open Gate', layout: ['A..B', 'CDDC', '.AD.'], walls: [[5, 'bottom']] },
+  { name: 'Twin Wings', layout: ['.EE.', 'A..B', 'CDDC'], walls: [[4, 'right'], [7, 'left']] },
+  { name: 'Sidewind', layout: ['CAB.', '.DCF', 'B.EC'], walls: [[1, 'bottom'], [7, 'left']] },
+  { name: 'Crossroads', layout: ['.FC.', 'EDBE', '.FAA'], walls: [[2, 'left'], [5, 'bottom'], [7, 'right']] },
+  { name: 'Terraces', layout: ['ABCD', '.FE.', 'CBEA'], walls: [[0, 'right'], [6, 'top'], [11, 'left']] },
+  { name: 'Split Orbit', layout: ['E.FB', 'DC.B', '.EAF'], walls: [[2, 'bottom'], [4, 'right'], [10, 'left']] },
+  { name: 'Switchback', layout: ['FC.A', 'BAEC', 'D.FE'], walls: [[1, 'left'], [7, 'bottom'], [8, 'right'], [10, 'top']] },
+  { name: 'Crownline', layout: ['CEFD', 'A.BF', 'EDAC'], walls: [[0, 'bottom'], [3, 'left'], [6, 'top'], [9, 'right']] },
+  { name: 'Interlock', layout: ['BDEF', 'FAC.', 'ECBD'], walls: [[1, 'right'], [4, 'bottom'], [6, 'left'], [9, 'top'], [11, 'left']] },
+  { name: 'Final Concourse', layout: ['FEDC', 'ABFE', 'DCBA'], walls: [[0, 'right'], [3, 'bottom'], [5, 'top'], [6, 'bottom'], [8, 'right'], [11, 'left']] },
 ];
-const clusterPatterns = [
-  ['0001111000', '0011111100', '0111111110', '0011111100', '0001111000'],
-  ['0011111100', '0111111110', '1111111111', '1111111111', '0111111110'],
-  ['1111111111', '0111111110', '0011111100', '0001111000', '0000110000'],
-];
+const clusterPatterns = {
+  A: ['0011111100', '0111111110', '1111111111', '0111111110', '0011111100'],
+  B: ['0011111100', '0111111110', '1111111111', '1111111111', '1111111111'],
+  C: ['1111111111', '1111111111', '0111111110', '0011111100', '0001111000'],
+  D: ['1111111111', '1110000111', '1110000111', '1110000111', '1111111111'],
+  E: ['0111111110', '1111111111', '1111111111', '1111111111', '0111111110'],
+  F: ['1111111000', '1111111100', '0111111110', '0011111111', '0001111111'],
+};
 const brickSize = 52 / 3;
 const wallSize = 14;
 const wallDurability = 3;
 const wallColor = '#778699';
-const clusterColumns = [230, 553, 876];
+const clusterColumns = [112, 406, 700, 994];
 const clusterRows = [56, 207, 358];
-// Each enclosure wraps one cluster on three sides. The open side changes
-// between stages so every cluster can be reached while its walls are intact.
-const wallsByLevel = [
-  [{ column: 1, row: 2, opening: 'bottom' }],
-  [{ column: 0, row: 0, opening: 'right' }, { column: 2, row: 1, opening: 'left' }],
-  [{ column: 1, row: 0, opening: 'left' }, { column: 0, row: 1, opening: 'bottom' },
-   { column: 2, row: 1, opening: 'bottom' }],
-];
+const stageTimes = byId('stage-time-list');
+stages.forEach(({ name }, index) => {
+  const option = document.createElement('option');
+  option.value = String(index);
+  option.textContent = `${index + 1}. ${name}`;
+  settings.stage.append(option);
+  const split = document.createElement('p');
+  split.id = `split-${index}`;
+  stageTimes.append(split);
+});
+settings.stage.value = '0';
 const keys = new Set();
 // Modes: intro, serve, play, paused, next, lost, won.
 // The stage clock runs during play and while serving. Overlays freeze it.
@@ -138,7 +152,7 @@ function saveRecord(key, seconds) {
 
 function loadBestTime() {
   // Keep times on the revised course separate from the previous layout.
-  recordKey = `void-breaker:best:open-lanes:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
+  recordKey = `void-breaker:best:ten-stages:${runOptions.stage}:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
   bestTime = readRecord(recordKey);
   bestDisplay.textContent = bestTime === undefined ? '—' : formatTime(bestTime);
 }
@@ -154,7 +168,7 @@ function finishStage() {
     ` (${faster ? '−' : '+'}${formatTime(Math.abs(seconds - previousBest))})`;
   const split = `Stage ${level + 1} · ${formatTime(seconds)} · ${faster ? 'New best' : 'vs. best'}${difference}`;
   byId(`split-${level}`).textContent = `Stage ${level + 1}\n${formatTime(seconds)} · ${faster ? 'New best' : 'vs. best'}${difference}`;
-  if (level === stages.length - 1) finishRun(split);
+  if (runOptions.stage !== 'campaign' || level === stages.length - 1) finishRun(split);
   else show('next', 'Stage cleared!', split, 'Next stage');
 }
 
@@ -166,7 +180,10 @@ function finishRun(split) {
     bestDisplay.textContent = formatTime(bestTime);
   }
   const result = newBest ? 'New best' : 'Time';
-  show('won', 'All stages cleared!', `${result} · ${formatTime(elapsed)} · Score ${score}\n${split}`, 'Play again');
+  const campaign = runOptions.stage === 'campaign';
+  const title = campaign ? 'All stages cleared!' : `${stages[level].name} cleared!`;
+  const summary = campaign ? `${result} · ${formatTime(elapsed)} · Score ${score}\n${split}` : `${split}\nScore ${score}`;
+  show('won', title, summary, 'Play again');
 }
 
 function unlockAudio() {
@@ -261,8 +278,8 @@ function buildEnclosure({ column, row, opening }, brickRows) {
 /** Build the stage's brick grid and destructible walls. */
 function fillStage() {
   tiles = clusterRows.flatMap((top, zoneRow) => clusterColumns.flatMap((left, zoneCol) => {
-    if (!stages[level].includes(zoneRow * clusterColumns.length + zoneCol)) return [];
-    const outline = clusterPatterns[(level + zoneRow + zoneCol) % clusterPatterns.length];
+    const outline = clusterPatterns[stages[level].layout[zoneRow][zoneCol]];
+    if (!outline) return [];
     const pattern = runOptions.dense ? [...outline, '0011111100'] : outline;
     const cluster = pattern.flatMap((row, r) => [...row].flatMap((cell, c) =>
       cell === '1' ? [{
@@ -273,7 +290,11 @@ function fillStage() {
     cluster.at(-1 - (zoneRow + zoneCol + level) % 4).split = true;
     return cluster;
   }));
-  wallBlocks = wallsByLevel[level].flatMap(enclosure => buildEnclosure(enclosure, runOptions.dense ? 6 : 5));
+  wallBlocks = stages[level].walls.flatMap(([zone, opening]) => buildEnclosure({
+    column: zone % clusterColumns.length,
+    row: Math.floor(zone / clusterColumns.length),
+    opening,
+  }, runOptions.dense ? 6 : 5));
   const dropSpacing = runOptions.relaxed ? 3 : 5;
   tiles.forEach((tile, index) => {
     if (!tile.split && !tile.power && (index + level) % dropSpacing === 0) {
@@ -297,22 +318,28 @@ function fillStage() {
 }
 
 function reset() {
+  const selection = settings.stage.value || '0';
   runOptions = {
+    stage: selection,
     dense: settings.layout.value === 'dense',
     relaxed: settings.difficulty.value === 'relaxed',
     paddleSpeed: Number(settings.paddleSpeed.value) || 850,
   };
-  level = score = 0;
-  lives = runOptions.relaxed ? 5 : 4;
+  level = selection === 'campaign' ? 0 : Number(selection);
+  score = 0;
+  lives = runOptions.relaxed ? 7 : 6;
   elapsed = 0;
   updateClock();
   loadBestTime();
   for (let i = 0; i < stages.length; i++) {
     const best = readRecord(`${recordKey}:stage:${i + 1}`);
-    byId(`split-${i}`).textContent = `Stage ${i + 1}\n${best === undefined ? '—' : `Best · ${formatTime(best)}`}`;
+    const item = byId(`split-${i}`);
+    item.hidden = selection !== 'campaign' && i !== level;
+    item.textContent = `${i + 1}. ${stages[i].name}\n${best === undefined ? '—' : `Best · ${formatTime(best)}`}`;
   }
   fillStage();
-  show('intro', 'Ready to play?', 'Clear the bricks. Hit wall segments repeatedly to open a path.', 'Play game');
+  show('intro', selection === 'campaign' ? 'All 10 stages' : stages[level].name,
+    'Clear the bricks. Hit wall segments repeatedly to open a path.', 'Play game');
 }
 
 function launch() {
@@ -321,7 +348,7 @@ function launch() {
   unlockAudio();
   const [ball] = balls;
   const angle = aimAngle * Math.PI / 180;
-  const speed = 305 + level * 15;
+  const speed = 265 + level * 9 - (runOptions.relaxed ? 25 : 0);
   ball.vx = Math.sin(angle) * speed;
   ball.vy = -Math.cos(angle) * speed;
   show('play');
@@ -498,7 +525,7 @@ function step(dt) {
   }
   time += dt;
   if (mode === 'play') updatePickups(dt);
-  const nextWidth = time < wideUntil ? 204 : paddleWidth;
+  const nextWidth = time < wideUntil ? 226 : paddleWidth;
   if (paddle.width !== nextWidth) {
     paddle.width = nextWidth;
     move(paddle.x);
@@ -571,7 +598,7 @@ function advanceBall(ball, dt, previousPaddleX) {
     // horizontal component so the ball cannot loop straight up and down.
     const offset = Math.max(-1, Math.min(1, contact / (paddle.width / 2)));
     const angle = Math.abs(offset) < .08 ? (ball.vx < 0 ? -.08 : .08) : offset * 1.08;
-    const speed = Math.min(450 + level * 20, Math.hypot(ball.vx, ball.vy) + 4);
+    const speed = Math.min(400 + level * 9, Math.hypot(ball.vx, ball.vy) + 3);
     ball.y = paddle.y - radius;
     ball.vx = Math.sin(angle) * speed;
     ball.vy = -Math.cos(angle) * speed;

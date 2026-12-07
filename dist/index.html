@@ -31,18 +31,20 @@
     </section>
     <!-- game.js updates the scoreboard by ID as game state changes. -->
     <aside>
+      <div class="panel stage-picker">
+        <label for="stage-choice">Choose a stage</label>
+        <select id="stage-choice"><option value="campaign">Campaign · all 10 stages</option></select>
+      </div>
       <section class="panel stats" aria-label="Game statistics">
         <div class="score"><span class="label">SCORE</span><strong id="score">0000</strong></div>
-        <div class="numbers"><div><span class="label">STAGE</span><strong id="level">1 / 3</strong></div><div><span class="label">BALLS LEFT</span><strong id="lives" aria-label="4 balls left">4</strong></div></div>
+        <div class="numbers"><div><span class="label">STAGE</span><strong id="level">1 / 10</strong></div><div><span class="label">BALLS LEFT</span><strong id="lives" aria-label="6 balls left">6</strong></div></div>
         <div class="numbers times"><div><span class="label">TIME</span><strong id="run-time">00:00.0</strong></div><div><span class="label">BEST TIME</span><strong id="best-time">—</strong></div></div>
         <div class="numbers times"><div><span class="label">BRICKS LEFT</span><strong id="remaining-bricks"></strong></div></div>
       </section>
       <p id="powers" class="live-effects">No active effects</p>
       <details class="panel disclosure splits">
         <summary>Stage times</summary>
-        <div class="disclosure-content">
-        <p id="split-0"></p><p id="split-1"></p><p id="split-2"></p>
-        </div>
+        <div class="disclosure-content" id="stage-time-list"></div>
       </details>
       <details class="panel disclosure">
         <summary>Game settings</summary>
@@ -79,12 +81,12 @@
 
         <p>Hit a light blue-gray brick and check the symbol on its falling power-up.</p>
         <div class="sample"><span class="chip power-wide" aria-hidden="true">↔</span><div><strong>Wide paddle</strong><p>Wider for 12 seconds.</p></div></div>
-        <div class="sample"><span class="chip power-ball" aria-hidden="true">+</span><div><strong>Extra life</strong><p>Adds a reserve ball, up to six.</p></div></div>
+        <div class="sample"><span class="chip power-ball" aria-hidden="true">+</span><div><strong>Extra life</strong><p>Adds a reserve ball, up to eight.</p></div></div>
         </div>
       </details>
     </aside>
   </div>
-  <footer>Clear all bricks to advance. Walls are optional.</footer>
+  <footer>Clear all bricks to finish a stage. Walls are optional.</footer>
 </main>
 <!-- Load after the controls so game.js can bind to them immediately. -->
 <script src="game.js"></script>

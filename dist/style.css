@@ -69,13 +69,15 @@ aside { display: grid; gap: 9px; }
 .options { display: grid; gap: 8px; }
 .options h2 { margin-bottom: 4px; }
 .options label { color: #adbed2; font-size: 1rem; }
-.options select {
+.stage-picker { padding: 12px 14px; }
+.stage-picker label { display: block; margin-bottom: 6px; font-weight: bold; }
+.options select, .stage-picker select {
   display: block; width: 100%; appearance: none; border: 1px solid #3b5068;
   border-radius: 8px; padding: 9px 28px 9px 10px; color: inherit; font: inherit;
   background: linear-gradient(45deg, transparent 50%, #a8c1dc 50%) right 14px center / 5px 5px no-repeat,
     linear-gradient(135deg, #a8c1dc 50%, transparent 50%) right 9px center / 5px 5px no-repeat #1a293a;
 }
-.options select:disabled { opacity: .62; }
+.options select:disabled, .stage-picker select:disabled { opacity: .62; }
 .options button { margin-top: 5px; }
 footer { color: #acbed1; margin-top: 18px; font-size: .9rem; }
 footer span { color: #87a3bf; margin-right: 6px; }
