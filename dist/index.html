@@ -33,16 +33,20 @@
     <aside>
       <section class="panel stats" aria-label="Game statistics">
         <div class="score"><span class="label">SCORE</span><strong id="score">0000</strong></div>
-        <div class="numbers"><div><span class="label">STAGE</span><strong id="level">1 / 3</strong></div><div><span class="label">BALLS LEFT</span><strong id="lives" aria-label="3 balls left">● ● ●</strong></div></div>
+        <div class="numbers"><div><span class="label">STAGE</span><strong id="level">1 / 3</strong></div><div><span class="label">BALLS LEFT</span><strong id="lives" aria-label="4 balls left">4</strong></div></div>
         <div class="numbers times"><div><span class="label">TIME</span><strong id="run-time">00:00.0</strong></div><div><span class="label">BEST TIME</span><strong id="best-time">—</strong></div></div>
         <div class="numbers times"><div><span class="label">BRICKS LEFT</span><strong id="remaining-bricks"></strong></div></div>
       </section>
-      <section class="panel guide splits" aria-labelledby="splits-title">
-        <h2 id="splits-title">Stage times</h2>
+      <p id="powers" class="live-effects">No active effects</p>
+      <details class="panel disclosure splits">
+        <summary>Stage times</summary>
+        <div class="disclosure-content">
         <p id="split-0"></p><p id="split-1"></p><p id="split-2"></p>
-      </section>
-      <section class="panel guide options" aria-labelledby="options-title">
-        <h2 id="options-title">Game settings</h2>
+        </div>
+      </details>
+      <details class="panel disclosure">
+        <summary>Game settings</summary>
+        <div class="disclosure-content options">
         <label for="layout-choice">Brick layout</label>
         <select id="layout-choice">
           <option value="classic">Classic</option>
@@ -63,23 +67,21 @@
         <input id="sound-volume" type="range" min="0" max="100" step="5" value="70">
         <label><input id="sound-muted" type="checkbox"> Mute sound</label>
         <label><input id="high-contrast" type="checkbox"> High contrast</label>
-        <button id="restart" type="button">Restart run</button>
-      </section>
-      <section class="panel guide">
-        <h2>Field guide</h2>
+        </div>
+      </details>
+      <button id="restart" type="button">Restart run</button>
+      <details class="panel disclosure">
+        <summary>Field guide and power-ups</summary>
+        <div class="disclosure-content">
         <div class="sample"><span class="chip leaf" aria-hidden="true">▰</span><div><strong>Brick</strong><p>Breaks in one hit.</p></div></div>
-        <div class="sample"><span class="chip split" aria-hidden="true">▪</span><div><strong>Split brick</strong><p>Releases two balls at the hit, up to the active-ball limit.</p></div></div>
+        <div class="sample"><span class="chip split" aria-hidden="true">▪</span><div><strong>Split brick</strong><p>Spawns three balls directly at the brick. No pickup needed.</p></div></div>
         <div class="sample"><span class="chip wall" aria-hidden="true">⊔</span><div><strong>Walls</strong><p>Aim through an opening or break a wall square with three hits. Power-ups pass through.</p></div></div>
-      </section>
-      <section class="panel guide">
-        <h2>Power-ups</h2>
+
         <p>Hit a light blue-gray brick and check the symbol on its falling power-up.</p>
         <div class="sample"><span class="chip power-wide" aria-hidden="true">↔</span><div><strong>Wide paddle</strong><p>Wider for 12 seconds.</p></div></div>
-        <div class="sample"><span class="chip power-slow" aria-hidden="true">◷</span><div><strong>Slow ball</strong><p>35% slower for 12 seconds.</p></div></div>
-        <div class="sample"><span class="chip power-ball" aria-hidden="true">+</span><div><strong>Extra life</strong><p>Adds a reserve ball, up to five.</p></div></div>
-        <div class="sample"><span class="chip power-multi" aria-hidden="true">×3</span><div><strong>Multiball</strong><p>Launches two extra balls, or four in Relaxed mode.</p></div></div>
-        <p id="powers">No active effects</p>
-      </section>
+        <div class="sample"><span class="chip power-ball" aria-hidden="true">+</span><div><strong>Extra life</strong><p>Adds a reserve ball, up to six.</p></div></div>
+        </div>
+      </details>
     </aside>
   </div>
   <footer>Clear all bricks to advance. Walls are optional.</footer>

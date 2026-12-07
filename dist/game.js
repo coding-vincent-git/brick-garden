@@ -9,18 +9,16 @@ const byId = id => document.getElementById(id);
 const { width, height } = canvas;
 // A ball must fit through the gap left by a single broken wall square.
 const radius = 6;
-const paddleWidth = 112;
+const paddleWidth = 144;
 const paddle = { x: width / 2, y: height - 41, width: paddleWidth, height: 15 };
 const powerUps = [
   { kind: 'wide', symbol: '↔', color: '#668da0' },
-  { kind: 'slow', symbol: '◷', color: '#81789d' },
   { kind: 'ball', symbol: '+', color: '#9d8776' },
-  { kind: 'multi', symbol: '×3', color: '#659789' },
 ];
 const powerBrickColor = '#7893a9';
 const powerDuration = 12;
 const pickupRadius = 15;
-const maxLives = 5;
+const maxLives = 6;
 const settings = {
   layout: byId('layout-choice'),
   difficulty: byId('difficulty-choice'),
@@ -30,8 +28,8 @@ let runOptions;
 const brickColor = '#466380';
 // Empty zones leave routes around compact clusters without filling every slot.
 const stages = [
-  [0, 1, 3, 4, 5, 7],
-  [0, 1, 2, 4, 5, 6, 8],
+  [0, 2, 3, 5, 7],
+  [0, 1, 2, 4, 5, 6],
   [0, 1, 2, 3, 4, 5, 7, 8],
 ];
 const clusterPatterns = [
@@ -43,21 +41,21 @@ const brickSize = 52 / 3;
 const wallSize = 14;
 const wallDurability = 3;
 const wallColor = '#778699';
-const clusterColumns = [274, 553, 832];
-const clusterRows = [85, 250, 415];
+const clusterColumns = [230, 553, 876];
+const clusterRows = [56, 207, 358];
 // Each enclosure wraps one cluster on three sides. The open side changes
 // between stages so every cluster can be reached while its walls are intact.
 const wallsByLevel = [
-  [{ column: 1, row: 1, opening: 'bottom' }],
+  [{ column: 1, row: 2, opening: 'bottom' }],
   [{ column: 0, row: 0, opening: 'right' }, { column: 2, row: 1, opening: 'left' }],
-  [{ column: 1, row: 0, opening: 'left' }, { column: 0, row: 1, opening: 'top' },
-   { column: 2, row: 1, opening: 'bottom' }, { column: 1, row: 2, opening: 'right' }],
+  [{ column: 1, row: 0, opening: 'left' }, { column: 0, row: 1, opening: 'bottom' },
+   { column: 2, row: 1, opening: 'bottom' }],
 ];
 const keys = new Set();
 // Modes: intro, serve, play, paused, next, lost, won.
 // The stage clock runs during play and while serving. Overlays freeze it.
 let tiles, wallBlocks, level, score, lives, mode, previousMode, time, particles, balls;
-let pickups, wideUntil, slowUntil, pickupNotice, noticeUntil;
+let pickups, wideUntil, pickupNotice, noticeUntil;
 let spawnedBalls;
 let elapsed, recordKey, bestTime, audioContext;
 let stageStart, aimAngle, remainingBricks;
@@ -139,7 +137,8 @@ function saveRecord(key, seconds) {
 }
 
 function loadBestTime() {
-  recordKey = `void-breaker:best:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
+  // Keep times on the revised course separate from the previous layout.
+  recordKey = `void-breaker:best:open-lanes:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
   bestTime = readRecord(recordKey);
   bestDisplay.textContent = bestTime === undefined ? '—' : formatTime(bestTime);
 }
@@ -208,7 +207,7 @@ function hud() {
   byId('score').textContent = String(score).padStart(4, '0');
   byId('level').textContent = `${level + 1} / ${stages.length}`;
   byId('remaining-bricks').textContent = remainingBricks;
-  byId('lives').textContent = Array.from({ length: Math.max(3, lives) }, (_, i) => i < lives ? '●' : '○').join(' ');
+  byId('lives').textContent = lives;
   byId('lives').setAttribute('aria-label', `${lives} balls left`);
 }
 
@@ -275,10 +274,6 @@ function fillStage() {
     return cluster;
   }));
   wallBlocks = wallsByLevel[level].flatMap(enclosure => buildEnclosure(enclosure, runOptions.dense ? 6 : 5));
-  // Put a multiball brick near the center of the lowest row. Distribute the
-  // other types across the board so players can aim for a specific pickup.
-  const lowest = tiles.filter(tile => tile.y === tiles.at(-1).y);
-  lowest[Math.floor(lowest.length / 2)].power = powerUps[3];
   const dropSpacing = runOptions.relaxed ? 3 : 5;
   tiles.forEach((tile, index) => {
     if (!tile.split && !tile.power && (index + level) % dropSpacing === 0) {
@@ -292,7 +287,7 @@ function fillStage() {
   particles = [];
   pickups = [];
   spawnedBalls = [];
-  wideUntil = slowUntil = noticeUntil = 0;
+  wideUntil = noticeUntil = 0;
   pickupNotice = '';
   paddle.width = paddleWidth;
   paddle.x = width / 2;
@@ -308,7 +303,7 @@ function reset() {
     paddleSpeed: Number(settings.paddleSpeed.value) || 850,
   };
   level = score = 0;
-  lives = 3;
+  lives = runOptions.relaxed ? 5 : 4;
   elapsed = 0;
   updateClock();
   loadBestTime();
@@ -326,7 +321,7 @@ function launch() {
   unlockAudio();
   const [ball] = balls;
   const angle = aimAngle * Math.PI / 180;
-  const speed = 351 + level * 20;
+  const speed = 305 + level * 15;
   ball.vx = Math.sin(angle) * speed;
   ball.vy = -Math.cos(angle) * speed;
   show('play');
@@ -422,7 +417,7 @@ function hit(tile, ball, face) {
   tile.cleared = true;
   remainingBricks--;
   playBrickSound();
-  if (tile.split) spawnSplitBalls(ball, face);
+  if (tile.split) spawnSplitBalls(tile, ball, face);
   score += 35;
   hud();
   for (let i = 0; i < 12; i++) {
@@ -437,18 +432,21 @@ function hit(tile, ball, face) {
 }
 
 function ballLimit() {
-  return runOptions.relaxed ? 9 : 5;
+  return runOptions.relaxed ? 16 : 10;
 }
 
-/** Spawn at the impact face and send both new balls out of the brick. */
-function spawnSplitBalls(ball, face) {
+/** Spawn three balls at the brick center and fan them out toward the open face. */
+function spawnSplitBalls(tile, ball, face) {
   const slots = Math.max(0, ballLimit() - balls.length - spawnedBalls.length);
-  for (const spread of [-155, 155].slice(0, slots)) {
-    const horizontal = face === 'side';
+  const direction = face === 'side'
+    ? (ball.vx > 0 ? 0 : Math.PI)
+    : (ball.vy > 0 ? Math.PI / 2 : -Math.PI / 2);
+  for (const offset of [-.52, 0, .52].slice(0, slots)) {
+    const angle = direction + offset + (Math.random() - .5) * .28;
+    const speed = 265 + Math.random() * 45;
     spawnedBalls.push({
-      x: ball.x, y: ball.y,
-      vx: horizontal ? Math.sign(ball.vx) * 310 : spread,
-      vy: horizontal ? spread : Math.sign(ball.vy) * 310,
+      x: tile.x + tile.w / 2, y: tile.y + tile.h / 2,
+      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
       trail: [],
     });
   }
@@ -457,7 +455,6 @@ function spawnSplitBalls(ball, face) {
 function updatePowerStatus() {
   const active = [
     wideUntil > time && `Wide paddle · ${Math.ceil(wideUntil - time)}s`,
-    slowUntil > time && `Slow ball · ${Math.ceil(slowUntil - time)}s`,
     mode === 'play' && balls.length > 1 && `${balls.length} in play`,
     noticeUntil > time && pickupNotice,
   ].filter(Boolean).join(' / ');
@@ -474,17 +471,7 @@ function updatePickups(dt) {
     if (lastBottom <= paddle.y && pickup.y + pickupRadius >= paddle.y &&
         Math.abs(pickup.x - paddle.x) <= paddle.width / 2 + pickupRadius) {
       if (pickup.kind === 'wide') wideUntil = time + powerDuration;
-      else if (pickup.kind === 'slow') slowUntil = time + powerDuration;
-      else if (pickup.kind === 'multi') {
-        // Launch from the paddle, where a clone cannot spawn inside a brick.
-        const spread = runOptions.relaxed ? [-230, -110, 110, 230] : [-190, 190];
-        const count = Math.min(spread.length, ballLimit() - balls.length);
-        for (const vx of spread.slice(0, count)) {
-          balls.push({ x: paddle.x, y: paddle.y - radius - 2, vx, vy: -310, trail: [] });
-        }
-        pickupNotice = count ? '' : 'Multiball full';
-        noticeUntil = time + 2;
-      } else {
+      else {
         pickupNotice = lives < maxLives ? '+1 ball' : 'Balls full';
         lives = Math.min(maxLives, lives + 1);
         noticeUntil = time + 2;
@@ -511,7 +498,7 @@ function step(dt) {
   }
   time += dt;
   if (mode === 'play') updatePickups(dt);
-  const nextWidth = time < wideUntil ? 164 : paddleWidth;
+  const nextWidth = time < wideUntil ? 204 : paddleWidth;
   if (paddle.width !== nextWidth) {
     paddle.width = nextWidth;
     move(paddle.x);
@@ -568,10 +555,8 @@ function paddleContact(lastX, lastY, ball, previousPaddleX) {
 function advanceBall(ball, dt, previousPaddleX) {
   const lastX = ball.x;
   const lastY = ball.y;
-  // Scale movement only, so the original speed returns when the effect ends.
-  const speedScale = time < slowUntil ? .65 : 1;
-  ball.x += ball.vx * dt * speedScale;
-  ball.y += ball.vy * dt * speedScale;
+  ball.x += ball.vx * dt;
+  ball.y += ball.vy * dt;
   if (ball.x < 16 + radius || ball.x > width - 16 - radius) {
     ball.x = Math.max(16 + radius, Math.min(width - 16 - radius, ball.x));
     ball.vx *= -1;
@@ -586,7 +571,7 @@ function advanceBall(ball, dt, previousPaddleX) {
     // horizontal component so the ball cannot loop straight up and down.
     const offset = Math.max(-1, Math.min(1, contact / (paddle.width / 2)));
     const angle = Math.abs(offset) < .08 ? (ball.vx < 0 ? -.08 : .08) : offset * 1.08;
-    const speed = Math.min(545, Math.hypot(ball.vx, ball.vy) + 6);
+    const speed = Math.min(450 + level * 20, Math.hypot(ball.vx, ball.vy) + 4);
     ball.y = paddle.y - radius;
     ball.vx = Math.sin(angle) * speed;
     ball.vy = -Math.cos(angle) * speed;
