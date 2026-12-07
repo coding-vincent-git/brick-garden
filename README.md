@@ -11,9 +11,11 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 | Move the paddle | Tap the left and right arrow keys or A and D for small adjustments. Hold to accelerate, or hold Shift for finer control. Drag on touchscreens. |
 | Get ready | Play game or Space |
 | Aim a waiting ball | Q and E, or the aim buttons. A dotted guide shows the launch direction. |
-| Launch a waiting ball | Space or tap the board |
+| Launch a waiting ball | Serve, Space, or tap the board |
 | Pause or resume | P, Escape, or the Pause button |
 | Restart the run | Restart run |
+
+The playfield fits the available browser width and height while preserving its 8:5 aspect ratio. Landscape views keep the HUD alongside the board. Narrow portrait views place it below. Stage times, settings, and the field guide open in scrollable dialogs. Opening a dialog during active play pauses the run, and the Pause button or P resumes it after the dialog closes.
 
 ## Source layout
 

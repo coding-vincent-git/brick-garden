@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Break dense brick grids and blast through destructible walls.">
 <title>Void Breaker</title>
 <link rel="stylesheet" href="style.css">
@@ -19,35 +19,38 @@
           <button id="group-original" type="button" aria-pressed="true">Original</button>
           <button id="group-classic" type="button" aria-pressed="false">Classic</button>
         </div>
-        <label for="stage-choice">Stage</label>
+        <label class="stage-label" for="stage-choice">Stage</label>
         <select id="stage-choice" aria-describedby="stage-lock"><option value="campaign">Campaign · all 10 stages</option></select>
-        <small id="stage-lock" hidden>Restart to change stage</small>
       </div>
+      <small id="stage-lock" hidden>Restart to change stage</small>
       <button id="pause" type="button" disabled>Pause <kbd>P</kbd></button>
     </div>
   </header>
   <div class="layout">
     <section class="game" aria-label="Void Breaker game">
-      <div class="board">
-        <!-- Canvas draws the board. Native buttons handle overlay actions. -->
-        <canvas id="field" width="1440" height="900" aria-label="Game board"></canvas>
-        <div id="overlay">
-          <div id="message">
-            <h2 id="headline">Ready to play?</h2>
-            <p id="description">Clear the bricks. Hit wall segments repeatedly to open a path.</p>
-            <button id="action" type="button">Play game <kbd>Space</kbd></button>
+      <div class="board-space">
+        <div class="board">
+          <!-- Canvas draws the board. Native buttons handle overlay actions. -->
+          <canvas id="field" width="1440" height="900" aria-label="Game board"></canvas>
+          <div id="overlay">
+            <div id="message">
+              <h2 id="headline">Ready to play?</h2>
+              <p id="description">Clear the bricks. Hit wall segments repeatedly to open a path.</p>
+              <button id="action" type="button">Play game <kbd>Space</kbd></button>
+            </div>
           </div>
         </div>
       </div>
       <div class="board-footer">
         <p id="control-status" role="status"></p>
         <div class="keyboard-hints"><span><b>← → / A D</b> Move</span><span><b>Shift</b> Fine control</span><span><b>Space</b> Serve</span></div>
-        <div class="touch-hints"><span>Drag to move</span><span>Tap to serve</span></div>
+        <div class="touch-hints"><span>Drag to move</span><span>Tap the board to serve</span></div>
       </div>
       <div id="aim-controls" class="aim-controls" aria-label="Launch angle" hidden>
         <button id="aim-left" type="button">Aim left <kbd>Q</kbd></button>
         <button id="aim-right" type="button">Aim right <kbd>E</kbd></button>
-        <button id="aim-route" type="button" hidden>Align with side lane</button>
+        <button id="serve" type="button">Serve <kbd>Space</kbd></button>
+        <button id="aim-route" type="button" aria-label="Align with side lane" hidden>Side lane</button>
       </div>
     </section>
     <!-- game.js updates the scoreboard by ID as game state changes. -->
@@ -61,54 +64,70 @@
         <div class="stat"><span class="label">Reserve balls</span><strong id="lives" aria-label="6 balls left">6</strong></div>
         <p id="powers" class="live-effects">No active effects</p>
       </section>
-      <details class="panel disclosure splits">
-        <summary>Stage times</summary>
-        <div class="disclosure-content" id="stage-time-list"></div>
-      </details>
-      <details class="panel disclosure">
-        <summary>Game settings</summary>
-        <div class="disclosure-content options">
-        <label id="density-label" for="layout-choice">Brick density</label>
-        <select id="layout-choice">
-          <option value="classic">Standard</option>
-          <option value="dense">Dense</option>
-        </select>
-        <p id="fixed-layout" hidden>This stage uses the fixed layout from its reference.</p>
-        <label for="difficulty-choice">Difficulty</label>
-        <select id="difficulty-choice">
-          <option value="standard">Standard</option>
-          <option value="relaxed">Relaxed · more power-ups</option>
-        </select>
-        <label for="paddle-speed">Keyboard paddle speed</label>
-        <select id="paddle-speed">
-          <option value="650">Steady</option>
-          <option value="850" selected>Fast</option>
-          <option value="1050">Very fast</option>
-        </select>
-        <label for="sound-volume">Sound volume <output id="volume-value">70%</output></label>
-        <input id="sound-volume" type="range" min="0" max="100" step="5" value="70">
-        <label><input id="sound-muted" type="checkbox"> Mute sound</label>
-        <label><input id="high-contrast" type="checkbox"> High contrast</label>
-        </div>
-      </details>
-      <button id="restart" type="button">Restart run</button>
-      <details class="panel disclosure">
-        <summary>Field guide and power-ups</summary>
-        <div class="disclosure-content">
-        <div class="sample"><span class="chip leaf" aria-hidden="true">▰</span><div><strong>Brick</strong><p>Breaks in one hit.</p></div></div>
-        <div class="sample"><span class="chip split" aria-hidden="true">▪</span><div><strong>Split brick</strong><p>Look for pale marks inside the brick bank. One new ball punches through four bricks to reach deeper splits.</p></div></div>
-        <div class="sample"><span class="chip rescue" aria-hidden="true">━</span><div><strong>Rescue brick</strong><p>Break it to arm a floor barrier that saves one ball. Barriers do not stack.</p></div></div>
-        <div class="sample"><span class="chip wall" aria-hidden="true">⊔</span><div><strong>Steel walls</strong><p>Blue-gray walls are solid. Amber sections break in two or three hits to open shortcuts.</p></div></div>
-
-        <p>Hit a light blue-gray brick and check the symbol on its falling power-up.</p>
-        <div class="sample"><span class="chip power-wide" aria-hidden="true">↔</span><div><strong>Wide paddle</strong><p>Wider for 12 seconds.</p></div></div>
-        <div class="sample"><span class="chip power-ball" aria-hidden="true">+</span><div><strong>Extra life</strong><p>Adds a reserve ball, up to eight.</p></div></div>
-        </div>
-      </details>
+      <div class="utilities" aria-label="Game tools">
+        <button type="button" data-dialog="times" aria-haspopup="dialog">Stage times</button>
+        <button type="button" data-dialog="settings" aria-haspopup="dialog">Settings</button>
+        <button type="button" data-dialog="guide" aria-haspopup="dialog">Field guide</button>
+        <button id="restart" type="button">Restart run</button>
+      </div>
     </aside>
   </div>
-  <footer>Clear all bricks to finish a stage. Walls are optional.</footer>
 </main>
+<!-- Modal tools keep the board size stable when their contents are open. -->
+<dialog id="times" aria-labelledby="times-title">
+  <div class="dialog-header">
+    <h2 id="times-title">Stage times</h2>
+    <form method="dialog"><button type="submit" autofocus>Close</button></form>
+  </div>
+  <div class="dialog-content splits" id="stage-time-list"></div>
+</dialog>
+<dialog id="settings" aria-labelledby="settings-title">
+  <div class="dialog-header">
+    <h2 id="settings-title">Game settings</h2>
+    <form method="dialog"><button type="submit" autofocus>Close</button></form>
+  </div>
+  <div class="dialog-content options">
+    <p id="settings-lock" hidden>Restart the run to change settings.</p>
+    <label id="density-label" for="layout-choice">Brick density</label>
+    <select id="layout-choice">
+      <option value="classic">Standard</option>
+      <option value="dense">Dense</option>
+    </select>
+    <p id="fixed-layout" hidden>This stage uses the fixed layout from its reference.</p>
+    <label for="difficulty-choice">Difficulty</label>
+    <select id="difficulty-choice">
+      <option value="standard">Standard</option>
+      <option value="relaxed">Relaxed · more power-ups</option>
+    </select>
+    <label for="paddle-speed">Keyboard paddle speed</label>
+    <select id="paddle-speed">
+      <option value="650">Steady</option>
+      <option value="850" selected>Fast</option>
+      <option value="1050">Very fast</option>
+    </select>
+    <label for="sound-volume">Sound volume <output id="volume-value">70%</output></label>
+    <input id="sound-volume" type="range" min="0" max="100" step="5" value="70">
+    <label><input id="sound-muted" type="checkbox"> Mute sound</label>
+    <label><input id="high-contrast" type="checkbox"> High contrast</label>
+  </div>
+</dialog>
+<dialog id="guide" aria-labelledby="guide-title">
+  <div class="dialog-header">
+    <h2 id="guide-title">Field guide</h2>
+    <form method="dialog"><button type="submit" autofocus>Close</button></form>
+  </div>
+  <div class="dialog-content">
+    <p>Clear all bricks to finish a stage. Walls are optional.</p>
+    <div class="sample"><span class="chip leaf" aria-hidden="true">▰</span><div><strong>Brick</strong><p>Breaks in one hit.</p></div></div>
+    <div class="sample"><span class="chip split" aria-hidden="true">▪</span><div><strong>Split brick</strong><p>Look for pale marks inside the brick bank. One new ball punches through four bricks to reach deeper splits.</p></div></div>
+    <div class="sample"><span class="chip rescue" aria-hidden="true">━</span><div><strong>Rescue brick</strong><p>Break it to arm a floor barrier that saves one ball. Barriers do not stack.</p></div></div>
+    <div class="sample"><span class="chip wall" aria-hidden="true">⊔</span><div><strong>Steel walls</strong><p>Blue-gray walls are solid. Amber sections break in two or three hits to open shortcuts.</p></div></div>
+
+    <p>Hit a light blue-gray brick and check the symbol on its falling power-up.</p>
+    <div class="sample"><span class="chip power-wide" aria-hidden="true">↔</span><div><strong>Wide paddle</strong><p>Wider for 12 seconds.</p></div></div>
+    <div class="sample"><span class="chip power-ball" aria-hidden="true">+</span><div><strong>Extra life</strong><p>Adds a reserve ball, up to eight.</p></div></div>
+  </div>
+</dialog>
 <!-- Load after the controls so game.js can bind to them immediately. -->
 <script src="game.js"></script>
 </html>

@@ -418,17 +418,19 @@ function hud() {
 function show(next, title = '', description = '', button = '') {
   if (next === 'serve' && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
   mode = next;
+  aimControls.closest('.game').dataset.mode = next;
   if (next !== 'play' && next !== 'serve') clearKeyboardMovement();
   touchStart = null;
   aimControls.hidden = next !== 'serve';
-  routeAim.hidden = !sideRoute || next !== 'serve';
+  routeAim.hidden = !sideRoute;
   if (next === 'serve' && sideRoute && !routePreviewShown) {
     routePreviewShown = true;
     routePreviewUntil = time + 3.5;
   }
   stageLock.hidden = next === 'intro';
+  byId('settings-lock').hidden = next === 'intro';
   for (const button of groupButtons) button.disabled = next !== 'intro';
-  controlStatus.textContent = next === 'serve' ? 'Ready to serve. Space or tap the board to launch.' :
+  controlStatus.textContent = next === 'serve' ? 'Ready to serve' :
     next === 'play' ? 'Ball in play' : next === 'paused' ? 'Paused' : '';
   for (const control of Object.values(settings)) control.disabled = next !== 'intro';
   const fixedLayout = Boolean(stages[level].reference);
@@ -762,6 +764,16 @@ function move(x) {
 
 byId('action').onclick = act;
 byId('pause').onclick = togglePause;
+byId('serve').onclick = launch;
+
+for (const button of document.querySelectorAll('[data-dialog]')) {
+  button.addEventListener('click', () => {
+    // Reading a tool pauses active play. Close it and resume when ready.
+    if (mode === 'play') togglePause();
+    clearKeyboardMovement();
+    byId(button.dataset.dialog).showModal();
+  });
+}
 byId('restart').onclick = reset;
 // Convert touch coordinates from the displayed board to canvas pixels.
 function moveFromTouch(event) {
@@ -828,6 +840,7 @@ canvas.addEventListener('pointercancel', event => {
   if (touchStart?.id === event.pointerId) touchStart = null;
 });
 window.addEventListener('keydown', event => {
+  if (event.target.closest?.('dialog[open]')) return;
   const editing = event.target.closest?.('input, select, textarea, [contenteditable]');
   if (mode === 'serve' && ['KeyQ', 'KeyE'].includes(event.code) && !editing) {
     event.preventDefault();
