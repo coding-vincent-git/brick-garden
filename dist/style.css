@@ -90,6 +90,7 @@ dialog::backdrop { background: #070b13b8; }
 .dialog-header h2 { font-size: 1.35rem; }
 .dialog-content { padding: 12px 14px 16px; overflow: auto; overscroll-behavior: contain; }
 #description, .splits p { white-space: pre-line; }
+.dialog-content > p + p { margin-top: 8px; }
 .splits p { margin-top: 8px; color: #c1d4e9; font-variant-numeric: tabular-nums; }
 .aim-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; padding: 0 6px 7px; }
 .aim-controls button { flex: 0 1 auto; padding: 7px 10px; font-size: .875rem; }

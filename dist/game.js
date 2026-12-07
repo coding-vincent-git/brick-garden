@@ -255,7 +255,7 @@ const dirtyWalls = new Set();
 let frameDirty = true;
 let hudDirty = false;
 let chainCount, chainUntil, nextTrailAt;
-let lastCleanupProgress, brickBuckets, wallBuckets;
+let lastCleanupProgress, lastRecovery, brickBuckets, wallBuckets;
 let lastBrickSound = -Infinity;
 const sessionRecords = new Map();
 const timeDisplay = byId('run-time');
@@ -651,7 +651,7 @@ function fillStage() {
   });
   time = 0;
   stageStart = elapsed;
-  lastCleanupProgress = elapsed;
+  lastCleanupProgress = lastRecovery = elapsed;
   remainingBricks = stageBrickCount = tiles.length;
   aimAngle = starter || openingGate || stage.serveColumn !== undefined ? 0 : level % 2 ? -26 : 26;
   particles = [];
@@ -1000,6 +1000,7 @@ function updatePowerStatus() {
     wideUntil > time && `Wide ${Math.ceil(wideUntil - time)}s`,
   ].filter(Boolean).join(' · ');
   const detail = time < chainUntil && chainCount >= 5 ? `Chain ×${chainCount}` :
+    mode === 'play' && recoveryReady() ? 'Drill return ready' :
     mode === 'play' && cleanupReady() ? 'Aim assist ready' :
     noticeUntil > time ? pickupNotice : '';
   if (effectsLine.textContent !== (active || 'No active effects')) effectsLine.textContent = active || 'No active effects';
@@ -1149,8 +1150,13 @@ function advanceBall(ball, dt, previousPaddleX) {
     // horizontal component so the ball cannot loop straight up and down.
     const offset = Math.max(-1, Math.min(1, contact / (paddle.width / 2)));
     const naturalAngle = Math.abs(offset) < .08 ? (ball.vx < 0 ? -.08 : .08) : offset * maxBallAngle;
-    const angle = clampBallAngle(cleanupAngle(ball.x, naturalAngle));
-    ball.cleanupShot = cleanupReady();
+    const recover = recoveryReady();
+    const angle = clampBallAngle(cleanupAngle(ball.x, naturalAngle, recover));
+    ball.cleanupShot = recover || cleanupReady();
+    if (recover) {
+      ball.chainHits = Math.max(ball.chainHits ?? 0, drillHits);
+      lastRecovery = elapsed;
+    }
     const speed = Math.min(stageBallSpeed() + 105, Math.hypot(ball.vx, ball.vy) + 5);
     ball.y = paddle.y - radius;
     ball.vx = Math.sin(angle) * speed;
@@ -1174,7 +1180,11 @@ function advanceBall(ball, dt, previousPaddleX) {
       openStarterGate(wall, ball, lastX, lastY);
       return;
     }
-    if (wall.breakable) damageGate(wall, ball);
+    if (wall.breakable) {
+      damageGate(wall, ball);
+      // A successful assisted return can punch through a layered gate bank.
+      if (ball.cleanupShot && wall.hp === 0) return;
+    }
     ball.cleanupShot = false;
     bounceOffWall(ball, wall, lastX, lastY);
     return;
@@ -1254,13 +1264,18 @@ function cleanupReady() {
   return remainingBricks <= threshold && elapsed - lastCleanupProgress >= cleanupDelay;
 }
 
+// A stalled solo ball can earn a drill only by making another paddle return.
+function recoveryReady() {
+  return balls.length === 1 && elapsed - Math.max(lastCleanupProgress, lastRecovery) >= 14;
+}
+
 /** Nudge late returns toward direct or single-bank shots that avoid steel. */
-function cleanupAngle(x, angle) {
-  if (!cleanupReady()) return angle;
+function cleanupAngle(x, angle, recover) {
+  if (!recover && !cleanupReady()) return angle;
   const launchY = paddle.y - radius;
   const leftEdge = 16 + radius;
   const rightEdge = width - leftEdge;
-  const assist = elapsed - lastCleanupProgress >= cleanupDelay * 3 ? Math.PI / 8 : maxAimAssist;
+  const assist = !recover && elapsed - lastCleanupProgress >= cleanupDelay * 3 ? Math.PI / 8 : maxAimAssist;
   let bestAngle = angle;
   let bestCost = Infinity;
   for (const tile of tiles) {
@@ -1272,7 +1287,7 @@ function cleanupAngle(x, angle) {
       const slope = (virtualX - x) / (launchY - targetY);
       const target = Math.atan(slope);
       const cost = Math.abs(target - angle) + (edge === null ? 0 : .04);
-      if (Math.abs(target) > maxBallAngle || cost >= bestCost) continue;
+      if (Math.abs(target) > maxBallAngle || cost >= bestCost || (recover && cost > assist * 2)) continue;
       const bankY = edge === null ? targetY : launchY - (edge - x) / slope;
       if (wallBlocks.some(wall => {
         if (wall.breakable || wall.hp <= 0) return false;
@@ -1542,7 +1557,7 @@ function draw() {
     // Maintain a visible ball on small screens without enlarging its hitbox.
     const visibleRadius = Math.max(radius, 2 / displayScale);
     shape(ball.x - visibleRadius, ball.y - visibleRadius, visibleRadius * 2, visibleRadius * 2, visibleRadius,
-      ball.chainHits > 0 || preferences.contrast ? '#fff2a8' : '#d8e6f3',
+      ball.chainHits > 0 || ball.cleanupShot || preferences.contrast ? '#fff2a8' : '#d8e6f3',
       preferences.contrast ? '#111924' : undefined);
   }
   shape(paddle.x - paddle.width / 2, paddle.y, paddle.width, paddle.height, 7, '#809bb8');

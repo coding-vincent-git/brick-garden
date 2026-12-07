@@ -109,6 +109,27 @@ const results = runInContext(source + `
 console.table(results);
 
 if (args.includes('--verify')) {
+  const recovery = runInContext(`
+    {
+      populateStageChoices(false);
+      settings.stage.value = '0';
+      reset();
+      show('serve');
+      launch();
+      const [ball] = balls;
+      elapsed = 14;
+      const primed = recoveryReady() && !ball.chainHits;
+      ball.y = paddle.y - radius - .5;
+      ball.vy = stageBallSpeed();
+      advanceBall(ball, 1 / 240, paddle.x);
+      JSON.stringify({
+        primed, charged: ball.chainHits === drillHits,
+        returned: ball.vy < 0, cooldown: !recoveryReady(),
+      });
+    }
+  `, context);
+  assert.deepEqual(JSON.parse(recovery), { primed: true, charged: true, returned: true, cooldown: true });
+
   const campaignRuns = runInContext(`
     Object.entries(campaigns).map(([key, course]) => {
       populateStageChoices(key === 'classic-campaign');
