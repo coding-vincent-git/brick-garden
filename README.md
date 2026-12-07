@@ -36,6 +36,10 @@ The timer counts only while balls are in play. Waiting to launch, pausing, and r
 
 All bricks break in one hit. Each brick bank contains two split bricks marked with pale squares. Each one spawns three balls at the center of the broken brick with randomized directions and speeds, up to the active-ball limit. The last eight bricks are outlined. Wall squares show cracks as they weaken. Surviving wall squares do not block progression.
 
+The starting paddle is aligned with an outlined split brick through a clear lane. When six or fewer bricks remain and eight seconds pass without a brick hit, the next paddle bounce can turn up to 12 degrees toward a remaining brick. The effect requires a successful paddle return.
+
+Collision checks use horizontal bands to limit the number of blocks tested per ball. At eight active balls, trails, particles, and simultaneous impact sounds are reduced while the physics step stays the same.
+
 ## Power-ups
 
 Light blue-gray bricks release a pickup on their first hit. Its symbol identifies the effect. Catch it with the paddle.

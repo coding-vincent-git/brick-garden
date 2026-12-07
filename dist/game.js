@@ -30,14 +30,14 @@ const brickBands = ['#466a90', '#557a99', '#567f87', '#665e8b'];
 // Each layout fills broad brick banks and uses separate wall runs for its lanes.
 // A wall run is [x, y, segment count, vertical]. Crossings share one segment.
 const stages = [
-  { name: 'Open Gate', layout: ['ABBA', 'CEEC', 'F..F'], walls: [[630, 28, 16, true], [98, 490, 19, false], [910, 490, 19, false]] },
-  { name: 'Twin Wings', layout: ['ABCD', 'CEFC', 'DEED'], walls: [[364, 182, 14, true], [896, 182, 14, true], [448, 490, 12, false], [672, 490, 12, false]] },
-  { name: 'Sidewind', layout: ['BFDA', 'E.AC', 'CFBE'], walls: [[98, 182, 19, false], [364, 182, 11, true], [364, 336, 19, false], [896, 336, 13, false]] },
+  { name: 'Open Gate', layout: ['ABBA', 'CEEC', 'F..F'], walls: [[630, 28, 21, true], [98, 490, 25, false], [826, 490, 25, false]] },
+  { name: 'Twin Wings', layout: ['ABCD', 'CEFC', 'DEED'], walls: [[364, 112, 22, true], [896, 112, 22, true], [392, 490, 15, false], [672, 490, 16, false]] },
+  { name: 'Sidewind', layout: ['BFDA', 'E.AC', 'CFBE'], walls: [[98, 182, 25, false], [364, 182, 11, true], [364, 336, 27, false], [896, 336, 20, false]] },
   { name: 'Crossroads', layout: ['FEEC', 'ADDA', 'BEEF'], walls: [[630, 28, 9, true], [630, 336, 11, true], [98, 182, 24, false], [840, 182, 24, false], [294, 490, 16, false]] },
   { name: 'Terraces', layout: ['AAFA', 'CFBC', 'ECCE'], walls: [[98, 182, 27, false], [476, 182, 11, false], [630, 336, 21, false], [924, 336, 18, false], [896, 336, 11, true]] },
   { name: 'Split Orbit', layout: ['DCEA', 'BFEB', 'AFCD'], walls: [[98, 28, 14, false], [98, 28, 16, true], [1176, 28, 18, true], [994, 28, 14, false], [364, 490, 15, false], [700, 490, 15, false]] },
   { name: 'Switchback', layout: ['FCAB', 'BDEC', 'DEFA'], walls: [[364, 28, 23, true], [364, 336, 19, false], [896, 266, 16, true], [630, 490, 20, false], [98, 336, 14, false]] },
-  { name: 'Crownline', layout: ['CEFD', 'AABF', 'EDAC'], walls: [[98, 28, 77, false], [98, 28, 18, true], [1176, 28, 18, true], [364, 182, 11, true], [896, 182, 11, true], [490, 490, 21, false]] },
+  { name: 'Crownline', layout: ['CEFD', 'AABF', 'EDAC'], walls: [[98, 28, 77, false], [98, 28, 27, true], [1176, 28, 27, true], [364, 182, 16, true], [896, 182, 16, true], [434, 490, 29, false]] },
   { name: 'Interlock', layout: ['BDEF', 'FACE', 'ECBD'], walls: [[364, 28, 12, true], [378, 182, 18, false], [630, 182, 11, true], [644, 336, 18, false], [896, 336, 12, true], [112, 490, 26, false]] },
   { name: 'Final Concourse', layout: ['FEDC', 'ABFE', 'DCBA'], walls: [[98, 28, 77, false], [98, 28, 25, true], [1176, 28, 25, true], [364, 182, 11, true], [630, 182, 11, true], [896, 182, 11, true], [98, 490, 28, false], [784, 490, 29, false]] },
 ];
@@ -55,6 +55,9 @@ const wallDurability = 3;
 const wallColor = '#778699';
 const clusterColumns = [116, 384, 652, 920];
 const clusterRows = [58, 204, 354];
+const collisionBand = 32;
+const cleanupDelay = 8;
+const maxAimAssist = Math.PI / 15;
 const stageTimes = byId('stage-time-list');
 stages.forEach(({ name }, index) => {
   const option = document.createElement('option');
@@ -74,6 +77,7 @@ let pickups, wideUntil, pickupNotice, noticeUntil;
 let spawnedBalls;
 let elapsed, recordKey, bestTime, audioContext;
 let stageStart, aimAngle, remainingBricks;
+let lastCleanupProgress, brickBandsByY, wallBandsByY;
 let lastBrickSound = -Infinity;
 const sessionRecords = new Map();
 const timeDisplay = byId('run-time');
@@ -201,7 +205,7 @@ function playBrickSound() {
   if (preferences.muted || preferences.volume === 0 || audioContext?.state !== 'running') return;
   const now = audioContext.currentTime;
   // Space out simultaneous hits so multiball does not produce a loud burst.
-  if (now - lastBrickSound < .032) return;
+  if (now - lastBrickSound < (balls.length >= 8 ? .075 : .032)) return;
   lastBrickSound = now;
   const tone = audioContext.createOscillator();
   const volume = audioContext.createGain();
@@ -266,6 +270,31 @@ function buildWalls(runs) {
   return [...blocks.values()];
 }
 
+/** Index solid blocks by height so each ball checks only nearby rows. */
+function indexBlocks(blocks) {
+  const bands = [];
+  for (const block of blocks) {
+    const first = Math.floor((block.y - radius) / collisionBand);
+    const last = Math.floor((block.y + block.h + radius) / collisionBand);
+    for (let band = first; band <= last; band++) (bands[band] ??= []).push(block);
+  }
+  return bands;
+}
+
+/** Pick a paddle-facing brick with a clear vertical path from the serve line. */
+function findStarterBrick() {
+  const candidates = [...tiles].sort((a, b) => b.y - a.y ||
+    Math.abs(a.x + a.w / 2 - width / 2) - Math.abs(b.x + b.w / 2 - width / 2));
+  const launchY = paddle.y - radius - 2;
+  return candidates.find(tile => {
+    const x = tile.x + tile.w / 2;
+    const bottom = tile.y + tile.h;
+    const blocksPath = block => block.y < launchY && block.y + block.h > bottom &&
+      x > block.x - radius && x < block.x + block.w + radius;
+    return !wallBlocks.some(blocksPath) && !tiles.some(block => block !== tile && blocksPath(block));
+  });
+}
+
 /** Build the stage's brick grid and destructible walls. */
 function fillStage() {
   tiles = clusterRows.flatMap((top, zoneRow) => clusterColumns.flatMap((left, zoneCol) => {
@@ -284,6 +313,13 @@ function fillStage() {
     return cluster;
   }));
   wallBlocks = buildWalls(stages[level].walls);
+  brickBandsByY = indexBlocks(tiles);
+  wallBandsByY = indexBlocks(wallBlocks);
+  const starter = findStarterBrick();
+  if (starter) {
+    starter.split = true;
+    starter.starter = true;
+  }
   const dropSpacing = runOptions.relaxed ? 3 : 5;
   tiles.forEach((tile, index) => {
     if (!tile.split && !tile.power && (index + level) % dropSpacing === 0) {
@@ -292,15 +328,16 @@ function fillStage() {
   });
   time = 0;
   stageStart = elapsed;
+  lastCleanupProgress = elapsed;
   remainingBricks = tiles.length;
-  aimAngle = level % 2 ? -26 : 26;
+  aimAngle = starter ? 0 : level % 2 ? -26 : 26;
   particles = [];
   pickups = [];
   spawnedBalls = [];
   wideUntil = noticeUntil = 0;
   pickupNotice = '';
   paddle.width = paddleWidth;
-  paddle.x = width / 2;
+  paddle.x = starter ? starter.x + starter.w / 2 : width / 2;
   dockBall();
   hud();
   updatePowerStatus();
@@ -431,12 +468,14 @@ window.addEventListener('blur', () => {
 function hit(tile, ball, face) {
   if (tile.power) pickups.push({ ...tile.power, x: tile.x + tile.w / 2, y: tile.y + tile.h });
   tile.cleared = true;
+  lastCleanupProgress = elapsed;
   remainingBricks--;
   playBrickSound();
   if (tile.split) spawnSplitBalls(tile, ball, face);
   score += 35;
   hud();
-  for (let i = 0; i < 12; i++) {
+  const burst = Math.min(balls.length >= 8 ? 3 : 12, 180 - particles.length);
+  for (let i = 0; i < burst; i++) {
     const angle = Math.random() * Math.PI * 2;
     const speed = 30 + Math.random() * 105;
     particles.push({
@@ -586,23 +625,45 @@ function advanceBall(ball, dt, previousPaddleX) {
     // Edges deflect the ball more sharply. Give center hits a slight
     // horizontal component so the ball cannot loop straight up and down.
     const offset = Math.max(-1, Math.min(1, contact / (paddle.width / 2)));
-    const angle = Math.abs(offset) < .08 ? (ball.vx < 0 ? -.08 : .08) : offset * 1.08;
+    const naturalAngle = Math.abs(offset) < .08 ? (ball.vx < 0 ? -.08 : .08) : offset * 1.08;
+    const angle = cleanupAngle(ball.x, naturalAngle);
     const speed = Math.min(400 + level * 9, Math.hypot(ball.vx, ball.vy) + 3);
     ball.y = paddle.y - radius;
     ball.vx = Math.sin(angle) * speed;
     ball.vy = -Math.cos(angle) * speed;
   }
-  const wall = closestBlock(ball, wallBlocks, block => block.hp > 0);
+  const band = Math.floor(ball.y / collisionBand);
+  const wall = closestBlock(ball, wallBandsByY[band] ?? [], block => block.hp > 0);
   if (wall) {
     bounceOffBlock(ball, wall, lastX, lastY);
     wall.hp--;
     return;
   }
-  const tile = closestBlock(ball, tiles, brick => !brick.cleared);
+  const tile = closestBlock(ball, brickBandsByY[band] ?? [], brick => !brick.cleared);
   if (tile) {
     const face = bounceOffBlock(ball, tile, lastX, lastY);
     hit(tile, ball, face);
   }
+}
+
+/** Preserve the player's bounce angle while nudging it toward a late target. */
+function cleanupAngle(x, angle) {
+  if (remainingBricks > 6 || elapsed - lastCleanupProgress < cleanupDelay) return angle;
+  let bestAngle = angle;
+  let bestDistance = Infinity;
+  for (const tile of tiles) {
+    if (tile.cleared) continue;
+    const dx = tile.x + tile.w / 2 - x;
+    const dy = paddle.y - radius - (tile.y + tile.h / 2);
+    const target = Math.atan2(dx, dy);
+    const distance = Math.abs(target - angle);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestAngle = target;
+    }
+  }
+  lastCleanupProgress = elapsed;
+  return angle + Math.max(-maxAimAssist, Math.min(maxAimAssist, bestAngle - angle));
 }
 
 /** At a seam, hit the square nearest to the ball rather than the first in the row. */
@@ -719,6 +780,10 @@ function draw() {
     if (tile.split) {
       ctx.fillStyle = '#b4c9de';
       ctx.fillRect(tile.x + tile.w / 2 - 2.5, tile.y + tile.h / 2 - 2.5, 5, 5);
+      if (tile.starter) {
+        ctx.strokeStyle = '#f2d594';
+        ctx.strokeRect(tile.x + 2, tile.y + 2, tile.w - 4, tile.h - 4);
+      }
     }
   }
   for (const block of wallBlocks) {
@@ -740,12 +805,13 @@ function draw() {
     ctx.fillRect(p.x, p.y, 3, 3);
   }
   ctx.globalAlpha = 1;
-  for (const ball of balls) {
+  for (const [index, ball] of balls.entries()) {
     const { trail } = ball;
-    if (mode === 'play') {
+    const trailLimit = balls.length < 8 ? 7 : index < 5 ? 3 : 0;
+    if (mode === 'play' && trailLimit) {
       trail.push({ x: ball.x, y: ball.y });
-      if (trail.length > 7) trail.shift();
     }
+    if (trail.length > trailLimit) trail.splice(0, trail.length - trailLimit);
     trail.forEach((point, i) => {
       ctx.globalAlpha = .045 * i;
       shape(point.x - 4, point.y - 4, 8, 8, 4, '#b2cee8');
