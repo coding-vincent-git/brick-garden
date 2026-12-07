@@ -39,12 +39,15 @@ const brickSize = 52 / 3;
 const wallSize = 14;
 const wallDurability = 3;
 const wallColor = '#778699';
-// Each wall is one square thick. Layouts specify start position and length
-// in segments. Longer, staggered walls leave multiple paths to the bricks.
+const clusterColumns = [80, 553, 1026];
+const clusterRows = [55, 226, 546];
+// Each enclosure wraps one cluster on three sides. The open side changes
+// between stages so every cluster can be reached while its walls are intact.
 const wallsByLevel = [
-  [[416, 407, 32]],
-  [[102, 392, 33], [714, 474, 33]],
-  [[58, 374, 38], [694, 374, 38], [400, 486, 34]],
+  [{ column: 1, row: 1, opening: 'bottom' }],
+  [{ column: 0, row: 0, opening: 'right' }, { column: 2, row: 1, opening: 'left' }],
+  [{ column: 1, row: 0, opening: 'left' }, { column: 0, row: 1, opening: 'top' },
+   { column: 2, row: 1, opening: 'bottom' }, { column: 1, row: 2, opening: 'right' }],
 ];
 const keys = new Set();
 // Modes: intro, serve, play, paused, next, lost, won.
@@ -159,12 +162,37 @@ function dockBall() {
   balls = [{ x: paddle.x, y: paddle.y - radius - 2, vx: 0, vy: 0, trail: [] }];
 }
 
+/** Build a one-square-thick frame with one side left open. */
+function buildEnclosure({ column, row, opening }, brickRows) {
+  const clearance = 14;
+  const left = clusterColumns[column] - wallSize - clearance;
+  const top = clusterRows[row] - wallSize - clearance;
+  const columns = Math.ceil((10 * brickSize + 2 * clearance) / wallSize) + 2;
+  const rows = Math.ceil((brickRows * brickSize + 2 * clearance) / wallSize) + 2;
+  const blocks = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < columns; c++) {
+      const onWall = (r === 0 && opening !== 'top') ||
+        (r === rows - 1 && opening !== 'bottom') ||
+        (c === 0 && opening !== 'left') ||
+        (c === columns - 1 && opening !== 'right');
+      if (onWall) {
+        blocks.push({
+          x: left + c * wallSize, y: top + r * wallSize,
+          w: wallSize, h: wallSize, hp: wallDurability,
+        });
+      }
+    }
+  }
+  return blocks;
+}
+
 /** Build the stage's brick grid and destructible walls. */
 function fillStage() {
   const pattern = runOptions.dense
     ? [...stages[level].map(() => '1111111111'), '0111111110']
     : stages[level];
-  tiles = [55, 226, 546].flatMap((top, zoneRow) => [80, 553, 1026].flatMap((left, zoneCol) => {
+  tiles = clusterRows.flatMap((top, zoneRow) => clusterColumns.flatMap((left, zoneCol) => {
     const cluster = pattern.flatMap((row, r) => [...row].flatMap((cell, c) =>
       cell === '1' ? [{
         x: left + c * brickSize, y: top + r * brickSize,
@@ -174,10 +202,7 @@ function fillStage() {
     cluster.at(-1 - (zoneRow + zoneCol + level) % 4).split = true;
     return cluster;
   }));
-  wallBlocks = wallsByLevel[level].flatMap(([x, y, count]) =>
-    Array.from({ length: count }, (_, i) => ({
-      x: x + i * wallSize, y, w: wallSize, h: wallSize, hp: wallDurability,
-    })));
+  wallBlocks = wallsByLevel[level].flatMap(enclosure => buildEnclosure(enclosure, pattern.length));
   // Put a multiball brick near the center of the lowest row. Distribute the
   // other types across the board so players can aim for a specific pickup.
   const lowest = tiles.filter(tile => tile.y === tiles.at(-1).y);

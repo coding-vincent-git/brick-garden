@@ -48,7 +48,7 @@ Light blue-gray bricks release a pickup on their first hit. Its symbol identifie
 
 Catching another pickup of the same timed type refreshes that effect. Pause freezes the timers. Lose a reserve ball only when all balls in play have fallen. A new stage resets timed effects and keeps any remaining reserves.
 
-Each stage adds a different arrangement of destructible walls, from one barrier in the first stage to three in the last. Balls bounce off their top, bottom, and sides. Falling pickups pass through.
+Destructible walls surround selected brick clusters on three sides. Stage one has one enclosure, stage two has two, and stage three has four. The entrance direction varies by enclosure. Balls can enter through the opening or through a gap they break. Falling pickups pass through walls.
 
 ## Game settings
 
