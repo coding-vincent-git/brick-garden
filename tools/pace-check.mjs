@@ -130,6 +130,37 @@ if (args.includes('--verify')) {
   `, context);
   assert.deepEqual(JSON.parse(recovery), { primed: true, charged: true, returned: true, cooldown: true });
 
+  const guide = runInContext(`
+    {
+      populateStageChoices(true);
+      settings.stage.value = '14';
+      reset();
+      const starter = traceServe(balls[0], 0, -1).kind;
+
+      populateStageChoices(false);
+      settings.stage.value = '1';
+      reset();
+      const rail = traceServe({ x: sideRoute.x, y: balls[0].y }, 0, -1).kind;
+      const edge = traceServe({ x: 24, y: balls[0].y }, -.6, -.8).kind;
+      sideRoute = null;
+
+      tiles = [{ x: 100, y: 210, w: 6, h: 6, cleared: false }];
+      wallBlocks = [{ x: 106, y: 180, w: 12, h: 45, hp: 2, breakable: false }];
+      brickBuckets = indexBlocks(tiles);
+      wallBuckets = indexBlocks(wallBlocks);
+      remainingBricks = 1;
+      elapsed = 10;
+      const from = { x: 96, y: paddle.y - radius };
+      const original = Math.atan2(7, from.y - 213);
+      const assisted = cleanupAngle(from.x, original, false);
+      const contact = angle => traceServe(from, Math.sin(angle), -Math.cos(angle)).kind;
+      JSON.stringify({ starter, rail, edge, natural: contact(original), assisted: contact(assisted) });
+    }
+  `, context);
+  assert.deepEqual(JSON.parse(guide), {
+    starter: 'gate', rail: 'rail', edge: 'edge', natural: 'steel', assisted: 'brick',
+  });
+
   const campaignRuns = runInContext(`
     Object.entries(campaigns).map(([key, course]) => {
       populateStageChoices(key === 'classic-campaign');

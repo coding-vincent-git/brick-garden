@@ -9,6 +9,7 @@ const byId = id => document.getElementById(id);
 const { width, height } = canvas;
 // A ball must fit through the gap left by a single broken wall square.
 const radius = 6;
+const physicsStep = 1 / 240;
 const rescueColor = '#a1dcc5';
 const paddleWidth = 164;
 const paddle = { x: width / 2, y: height - 41, width: paddleWidth, height: 15 };
@@ -255,6 +256,14 @@ const dirtyWalls = new Set();
 let frameDirty = true;
 let hudDirty = false;
 let chainCount, chainUntil, nextTrailAt;
+let servePreview;
+const serveTargetText = {
+  brick: 'Brick ahead',
+  gate: 'Gate ahead',
+  steel: 'Steel ahead',
+  rail: 'Side lane aligned',
+  edge: 'Board edge ahead',
+};
 let lastCleanupProgress, lastRecovery, brickBuckets, wallBuckets;
 let lastBrickSound = -Infinity;
 const sessionRecords = new Map();
@@ -437,6 +446,7 @@ function show(next, title = '', description = '', button = '') {
   if (next !== 'play' && next !== 'serve') clearKeyboardMovement();
   touchStart = null;
   aimControls.hidden = next !== 'serve';
+  if (next === 'serve') servePreview = undefined;
   routeAim.hidden = !sideRoute;
   if (next === 'serve' && sideRoute && !routePreviewShown) {
     routePreviewShown = true;
@@ -1280,22 +1290,34 @@ function cleanupAngle(x, angle, recover) {
   let bestCost = Infinity;
   for (const tile of tiles) {
     if (tile.cleared) continue;
-    const targetX = tile.x + tile.w / 2;
-    const targetY = tile.y + tile.h / 2;
-    for (const edge of [null, leftEdge, rightEdge]) {
-      const virtualX = edge === null ? targetX : 2 * edge - targetX;
-      const slope = (virtualX - x) / (launchY - targetY);
-      const target = Math.atan(slope);
-      const cost = Math.abs(target - angle) + (edge === null ? 0 : .04);
-      if (Math.abs(target) > maxBallAngle || cost >= bestCost || (recover && cost > assist * 2)) continue;
-      const bankY = edge === null ? targetY : launchY - (edge - x) / slope;
-      if (wallBlocks.some(wall => {
-        if (wall.breakable || wall.hp <= 0) return false;
-        return crossesSteel(wall, x, launchY, slope, bankY) ||
-          (edge !== null && crossesSteel(wall, edge, bankY, -slope, targetY));
-      })) continue;
-      bestCost = cost;
-      bestAngle = target;
+    const centerX = tile.x + tile.w / 2;
+    const centerY = tile.y + tile.h / 2;
+    // A wall can shield the center while leaving the lower face or a corner
+    // exposed. For the final bricks, consider those real contact points.
+    const faceY = tile.y + tile.h + radius - 1.5;
+    const nearSteel = remainingBricks <= 8 && wallBlocks.some(wall => !wall.breakable && wall.hp > 0 &&
+      tile.x < wall.x + wall.w + radius * 2 && tile.x + tile.w > wall.x - radius * 2 &&
+      tile.y < wall.y + wall.h + radius * 2 && tile.y + tile.h > wall.y - radius * 2);
+    const points = nearSteel
+      ? [[centerX, centerY, 0], [centerX, faceY, .015],
+        [tile.x - radius / 2, faceY, .025], [tile.x + tile.w + radius / 2, faceY, .025]]
+      : [[centerX, centerY, 0]];
+    for (const [targetX, targetY, offsetCost] of points) {
+      for (const edge of [null, leftEdge, rightEdge]) {
+        const virtualX = edge === null ? targetX : 2 * edge - targetX;
+        const slope = (virtualX - x) / (launchY - targetY);
+        const target = Math.atan(slope);
+        const cost = Math.abs(target - angle) + offsetCost + (edge === null ? 0 : .04);
+        if (Math.abs(target) > maxBallAngle || cost >= bestCost || (recover && cost > assist * 2)) continue;
+        const bankY = edge === null ? targetY : launchY - (edge - x) / slope;
+        if (wallBlocks.some(wall => {
+          if (wall.breakable || wall.hp <= 0) return false;
+          return crossesSteel(wall, x, launchY, slope, bankY) ||
+            (edge !== null && crossesSteel(wall, edge, bankY, -slope, targetY));
+        })) continue;
+        bestCost = cost;
+        bestAngle = target;
+      }
     }
   }
   return angle + Math.max(-assist, Math.min(assist, bestAngle - angle));
@@ -1402,20 +1424,68 @@ function paintWall(block, bounds) {
   if (block.hp === 1 && h > 3) wallContext.fillRect(x + Math.floor(w / 2), y + Math.floor(h / 2), 1, 1);
 }
 
-/** Show the initial trajectory up to the first edge of the playfield. */
+/** Trace the initial serve using the same collision buckets as the live ball. */
+function traceServe(ball, dx, dy) {
+  const side = dx > 0 ? width - 16 - radius : 16 + radius;
+  const sideDistance = dx ? (side - ball.x) / dx : Infinity;
+  const topDistance = (16 + radius - ball.y) / dy;
+  let length = Math.min(sideDistance, topDistance);
+  let kind = 'edge';
+  if (sideRoute) {
+    const railDistance = (sideRoute.railY - ball.y) / dy;
+    if (railDistance < length && Math.abs(ball.x + dx * railDistance - sideRoute.x) <= 12) {
+      length = railDistance;
+      kind = 'rail';
+    }
+  }
+  const probe = { x: ball.x, y: ball.y };
+  // Match the launch step so a narrow corner does not appear as a false hit.
+  const stride = stageBallSpeed() * physicsStep;
+  for (let distance = stride; distance < length; distance += stride) {
+    probe.x = ball.x + dx * distance;
+    probe.y = ball.y + dy * distance;
+    const row = Math.floor(probe.y / collisionBand);
+    const column = Math.floor(probe.x / collisionBand);
+    const walls = wallBuckets[row]?.[column];
+    const wall = walls && closestBlock(probe, walls, block => block.hp > 0);
+    if (wall) return { length: distance, kind: wall.breakable ? 'gate' : 'steel' };
+    const bricks = brickBuckets[row]?.[column];
+    const brick = bricks && closestBlock(probe, bricks, block => !block.cleared);
+    if (brick) return { length: distance, kind: 'brick' };
+  }
+  return { length, kind };
+}
+
 function drawAimGuide() {
   const [ball] = balls;
   const angle = aimAngle * Math.PI / 180;
   const dx = Math.sin(angle);
   const dy = -Math.cos(angle);
-  const edge = dx > 0 ? width - 16 - radius : 16 + radius;
-  const length = Math.min(156, dx === 0 ? Infinity : (edge - ball.x) / dx);
-  ctx.fillStyle = preferences.contrast ? '#fff2a8' : '#a4c6e4';
-  for (let step = 18; step <= length; step += 13) {
+  // The board is static while serving. Reuse the trace until the aim moves.
+  if (!servePreview || servePreview.x !== ball.x || servePreview.angle !== aimAngle) {
+    servePreview = { x: ball.x, angle: aimAngle, ...traceServe(ball, dx, dy) };
+    // Announce a new target type once rather than repeating it every frame.
+    const status = serveTargetText[servePreview.kind];
+    if (controlStatus.textContent !== status) controlStatus.textContent = status;
+  }
+  const { length, kind } = servePreview;
+  const spacing = Math.max(15, 4 / displayScale);
+  const color = preferences.contrast || kind === 'gate' ? '#fff2a8' : '#a4c6e4';
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.globalAlpha = .82;
+  for (let distance = spacing; distance < length - spacing / 2; distance += spacing) {
     ctx.beginPath();
-    ctx.arc(ball.x + dx * step, ball.y + dy * step, Math.max(2.8, .8 / displayScale), 0, Math.PI * 2);
+    ctx.arc(ball.x + dx * distance, ball.y + dy * distance, Math.max(2.3, 1 / displayScale), 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1, 1 / displayScale);
+  ctx.beginPath();
+  ctx.arc(ball.x + dx * length, ball.y + dy * length, Math.max(5, 2.5 / displayScale), 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** Draw the route as two square turns, distinct from the ordinary walls. */
@@ -1574,9 +1644,9 @@ let accumulation = 0;
 function frame(now) {
   accumulation += Math.min(.04, (now - (last || now)) / 1000);
   last = now;
-  while (accumulation >= 1 / 240) {
-    step(1 / 240);
-    accumulation -= 1 / 240;
+  while (accumulation >= physicsStep) {
+    step(physicsStep);
+    accumulation -= physicsStep;
   }
   // Commit DOM updates once per display frame, even when a chain hits many cells.
   if (hudDirty) hud();

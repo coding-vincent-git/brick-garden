@@ -10,7 +10,7 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 | --- | --- |
 | Move the paddle | Tap the left and right arrow keys or A and D for small adjustments. Hold to accelerate, or hold Shift for finer control. Drag on touchscreens. |
 | Get ready | Play game or Space |
-| Aim a waiting ball | Q and E, or the aim buttons. A dotted guide shows the launch direction. |
+| Aim a waiting ball | Q and E, or the aim buttons. The dotted guide marks the predicted first contact. The status above the aim controls identifies the target, and gates are highlighted in gold. |
 | Launch a waiting ball | Serve, Space, or tap the board |
 | Pause or resume | P, Escape, or the Pause button |
 | Restart the run | Restart run |
@@ -38,7 +38,7 @@ The timer counts only while balls are in play. Waiting to launch, pausing, and r
 
 All bricks break in one hit. Split bricks, marked with pale squares, appear along the lower edge and every other row inside dense parts of a bank. They spawn up to three balls directly at the broken brick. One ball drills into the bank and fractures nearby plain bricks. Drill depth and fracture radius account for the bank’s cell size. At the active-ball cap, the incoming ball gets the same drill. The last eight bricks are outlined. Wall squares show cracks as they weaken. Surviving wall squares do not block progression.
 
-The starting paddle lines up with a split brick or a gold starter gate. A split brick can have a second split behind it. The starter gate opens a ball-sized gap and releases three balls on impact. When the stage is down to its final few percent and six seconds pass without a brick hit, a successful paddle return can steer slightly toward a brick. It considers direct and single-bank routes around steel and can punch through a breakable gate. After 14 seconds without a brick hit, a lone ball can also earn a fresh drill by making a paddle return.
+The starting paddle lines up with a split brick or a gold starter gate. A split brick can have a second split behind it. The starter gate opens a ball-sized gap and releases three balls on impact. When the stage is down to its final few percent and six seconds pass without a brick hit, a successful paddle return can steer slightly toward a brick. It considers exposed brick faces and corners, including direct and single-bank routes around steel and can punch through a breakable gate. After 14 seconds without a brick hit, a lone ball can also earn a fresh drill by making a paddle return.
 
 Collision checks use spatial buckets to limit the number of blocks tested per ball. The brick and wall layers snap their edges to the display’s device pixels. Damaged cells update those caches independently, and the collision world stays at 1440 × 900. At eight active balls, trails, particles, and simultaneous impact sounds are reduced while the physics step stays the same.
 
