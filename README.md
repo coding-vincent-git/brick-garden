@@ -40,15 +40,16 @@ The gold bar on an exposed root shows the remaining regrowth time. The clock adv
 
 ## Power-ups
 
-Catch falling seeds with the paddle. The first newly hit canopy releases a seed, followed by every fourth newly hit canopy. Regrown tiles do not count again.
+Marked bricks release a power-up on their first hit. Catch it with the paddle. A brick that regrows keeps its ordinary appearance after releasing its power-up.
 
 | Seed | Effect |
 | --- | --- |
 | W | Widens the paddle for 12 seconds |
 | S | Slows the ball by 35% for 12 seconds |
-| + | Adds a ball, up to five |
+| + | Adds a reserve ball, up to five |
+| ×3 | Launches two more balls, up to five in play |
 
-Catching another seed of the same timed type refreshes that effect. Pause freezes the timers. A new garden resets timed effects and keeps any remaining balls.
+Catching another pickup of the same timed type refreshes that effect. Pause freezes the timers. Lose a reserve ball only when all balls in play have fallen. A new garden resets timed effects and keeps any remaining reserves.
 
 ## Modify the game
 

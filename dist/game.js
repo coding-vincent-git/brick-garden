@@ -12,17 +12,16 @@ const paddleWidth = 112;
 const paddleSpeed = 850;
 const paddle = { x: width / 2, y: height - 41, width: paddleWidth, height: 15 };
 const powerUps = [
-  { kind: 'wide', mark: 'W', color: '#d3f28f' },
-  { kind: 'slow', mark: 'S', color: '#9be5ff' },
-  { kind: 'ball', mark: '+', color: '#ffc58d' },
+  { kind: 'wide', mark: 'W', color: '#668da0' },
+  { kind: 'slow', mark: 'S', color: '#81789d' },
+  { kind: 'ball', mark: '+', color: '#9d8776' },
+  { kind: 'multi', mark: '×3', color: '#659789' },
 ];
 const powerDuration = 12;
 const pickupRadius = 13;
 const maxLives = 5;
-const ball = { x: paddle.x, y: paddle.y - radius - 2, vx: 0, vy: 0 };
-const colors = ['#c4d77e', '#a9cd77', '#85b96a', '#6da65d', '#58955a', '#4d8656'];
-const flowers = ['#ff64b3', '#ffde47', '#c298ff', '#ff895c', '#55f0d5', '#ffb8ef'];
-const bloomDuration = 1.2;
+const maxActiveBalls = 5;
+const colors = ['#425e78', '#3e5871', '#3a526a', '#364d64', '#32475d', '#2f4359'];
 // Each string is a row. A 1 plants a tile, a 0 leaves a gap, and the row
 // index selects its canopy color from the palette above.
 const gardens = [
@@ -36,8 +35,8 @@ const rowPitch = 51;
 const keys = new Set();
 // Modes: intro, serve, play, paused, next, lost, won.
 // The garden clock runs during play and while serving. Overlays freeze it.
-let tiles, level, score, lives, mode, previousMode, time, particles, trail;
-let pickups, canopyHits, wideUntil, slowUntil, pickupNotice, noticeUntil;
+let tiles, level, score, lives, mode, previousMode, time, particles, balls;
+let pickups, wideUntil, slowUntil, pickupNotice, noticeUntil;
 
 function hud() {
   byId('score').textContent = String(score).padStart(4, '0');
@@ -62,9 +61,7 @@ function show(next, title = '', description = '', button = '') {
 
 /** Attach the ball to the paddle until launch and clear its old trail. */
 function dockBall() {
-  ball.x = paddle.x;
-  ball.y = paddle.y - radius - 2;
-  trail = [];
+  balls = [{ x: paddle.x, y: paddle.y - radius - 2, vx: 0, vy: 0, trail: [] }];
 }
 
 /** Build the current garden and reset its clock and positions. */
@@ -74,13 +71,21 @@ function fillGarden() {
   tiles = layout.flatMap((row, r) => [...row].flatMap((cell, c) =>
     cell === '1' ? [{
       x: left + c * columnPitch, y: 61 + r * rowPitch, w: brickWidth, h: 32,
-      color: colors[r], flower: flowers[(c + r * 2 + level) % flowers.length],
-      bloomAt: -.52 + c * .025, state: 'leaf',
+      color: colors[r], state: 'leaf',
     }] : []));
+  // Put a multiball brick near the center of the lowest row. Distribute the
+  // other types across the board so players can aim for a specific pickup.
+  const lowest = tiles.filter(tile => tile.y === tiles.at(-1).y);
+  lowest[Math.floor(lowest.length / 2)].power = powerUps[3];
+  tiles.forEach((tile, index) => {
+    if (!tile.power && (index + level) % 5 === 0) {
+      tile.power = powerUps[Math.floor((index + level) / 5) % powerUps.length];
+    }
+  });
   time = 0;
   particles = [];
   pickups = [];
-  canopyHits = wideUntil = slowUntil = noticeUntil = 0;
+  wideUntil = slowUntil = noticeUntil = 0;
   pickupNotice = '';
   paddle.width = paddleWidth;
   paddle.x = width / 2;
@@ -93,12 +98,13 @@ function reset() {
   level = score = 0;
   lives = 3;
   fillGarden();
-  show('intro', 'Ready to grow?', 'Break the leaves. Hit the exposed roots before the bricks grow back.', 'Play game');
+  show('intro', 'Ready to play?', 'Break the bricks, then clear their roots before they regrow.', 'Play game');
 }
 
 function launch() {
   // Release button focus so Space can launch a replacement ball later.
   if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+  const [ball] = balls;
   ball.vx = (level % 2 ? -1 : 1) * 155;
   ball.vy = -315 - level * 22;
   show('play');
@@ -171,17 +177,11 @@ window.addEventListener('blur', () => {
  * A newly exposed root can regrow after 13 seconds of garden time.
  * Clearing the last tile opens the next garden or the final score.
  */
-function hit(tile) {
+function hit(tile, ball) {
   const clearing = tile.state === 'root';
-  // Drop a seed on the first fresh canopy hit and every fourth one after that.
-  // Regrown canopies have already been counted.
-  if (!clearing && !tile.harvested) {
-    tile.harvested = true;
-    if (canopyHits % 4 === 0) {
-      const type = powerUps[(canopyHits / 4 + level) % powerUps.length];
-      pickups.push({ ...type, x: tile.x + tile.w / 2, y: tile.y + tile.h });
-    }
-    canopyHits++;
+  if (!clearing && tile.power) {
+    pickups.push({ ...tile.power, x: tile.x + tile.w / 2, y: tile.y + tile.h });
+    tile.power = undefined;
   }
   tile.state = clearing ? 'clear' : 'root';
   tile.until = time + 13;
@@ -192,7 +192,7 @@ function hit(tile) {
     const speed = 30 + Math.random() * 105;
     particles.push({
       x: ball.x, y: ball.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-      life: .25 + Math.random() * .28, color: clearing ? '#efc488' : tile.color,
+      life: .25 + Math.random() * .28, color: clearing ? '#9daab9' : tile.color,
     });
   }
   if (tiles.every(plant => plant.state === 'clear')) {
@@ -205,6 +205,7 @@ function updatePowerStatus() {
   const active = [
     wideUntil > time && `Wide paddle · ${Math.ceil(wideUntil - time)}s`,
     slowUntil > time && `Slow ball · ${Math.ceil(slowUntil - time)}s`,
+    mode === 'play' && balls.length > 1 && `${balls.length} in play`,
     noticeUntil > time && pickupNotice,
   ].filter(Boolean).join(' / ');
   const status = byId('powers');
@@ -221,7 +222,15 @@ function updatePickups(dt) {
         Math.abs(pickup.x - paddle.x) <= paddle.width / 2 + pickupRadius) {
       if (pickup.kind === 'wide') wideUntil = time + powerDuration;
       else if (pickup.kind === 'slow') slowUntil = time + powerDuration;
-      else {
+      else if (pickup.kind === 'multi') {
+        // Launch from the paddle, where a clone cannot spawn inside a brick.
+        const count = Math.min(2, maxActiveBalls - balls.length);
+        for (const vx of [-190, 190].slice(0, count)) {
+          balls.push({ x: paddle.x, y: paddle.y - radius - 2, vx, vy: -310, trail: [] });
+        }
+        pickupNotice = count ? '' : 'Multiball full';
+        noticeUntil = time + 2;
+      } else {
         pickupNotice = lives < maxLives ? '+1 ball' : 'Balls full';
         lives = Math.min(maxLives, lives + 1);
         noticeUntil = time + 2;
@@ -238,6 +247,7 @@ function updatePickups(dt) {
  * then check for a missed ball at the bottom.
  */
 function step(dt) {
+  const previousPaddleX = paddle.x;
   const direction = Number(keys.has('ArrowRight') || keys.has('KeyD')) - Number(keys.has('ArrowLeft') || keys.has('KeyA'));
   if (direction && ['play', 'serve'].includes(mode)) move(paddle.x + direction * paddleSpeed * dt);
   if (mode !== 'play' && mode !== 'serve') return;
@@ -250,12 +260,11 @@ function step(dt) {
   }
   updatePowerStatus();
   for (const tile of tiles) {
-    // Wait until the ball leaves the tile bounds before growing the canopy.
+    // Wait until every ball leaves the tile bounds before regrowing a brick.
     if (tile.state === 'root' && time >= tile.until &&
-        (ball.x < tile.x - radius || ball.x > tile.x + tile.w + radius ||
+        balls.every(ball => ball.x < tile.x - radius || ball.x > tile.x + tile.w + radius ||
          ball.y < tile.y - radius || ball.y > tile.y + tile.h + radius)) {
       tile.state = 'leaf';
-      tile.bloomAt = time;
     }
   }
   for (const p of particles) {
@@ -266,6 +275,45 @@ function step(dt) {
   particles = particles.filter(p => p.life > 0);
   if (mode !== 'play') return;
 
+  for (const ball of balls) {
+    advanceBall(ball, dt, previousPaddleX);
+    if (mode !== 'play') return;
+  }
+  balls = balls.filter(ball => ball.y <= height + radius);
+  if (balls.length) return;
+  pickups = [];
+  lives--;
+  hud();
+  if (lives === 0) show('lost', 'Out of balls', `Final score · ${score}`, 'Try again');
+  else {
+    dockBall();
+    show('serve');
+  }
+}
+
+/**
+ * Sweep the moving ball against the paddle's upper edge in relative space.
+ * Allow contact through the paddle's upper half so a late edge catch still
+ * bounces. Once the ball center passes that band, the miss is final.
+ */
+function paddleContact(lastX, lastY, ball, previousPaddleX) {
+  const dy = ball.y - lastY;
+  if (ball.vy <= 0 || dy <= 0) return null;
+  const start = Math.max(0, (paddle.y - radius - lastY) / dy);
+  const end = Math.min(1, (paddle.y + paddle.height / 2 - lastY) / dy);
+  if (start > end) return null;
+
+  const relativeX = lastX - previousPaddleX;
+  const dx = ball.x - paddle.x - relativeX;
+  const edge = paddle.width / 2 + radius;
+  const atStart = relativeX + dx * start;
+  if (Math.abs(atStart) <= edge) return atStart;
+  if ((atStart < -edge && relativeX + dx * end >= -edge) ||
+      (atStart > edge && relativeX + dx * end <= edge)) return Math.sign(atStart) * edge;
+  return null;
+}
+
+function advanceBall(ball, dt, previousPaddleX) {
   const lastX = ball.x;
   const lastY = ball.y;
   // Scale movement only, so the original speed returns when the effect ends.
@@ -280,11 +328,11 @@ function step(dt) {
     ball.y = 16 + radius;
     ball.vy = Math.abs(ball.vy);
   }
-  if (ball.vy > 0 && lastY + radius <= paddle.y && ball.y + radius >= paddle.y &&
-      Math.abs(ball.x - paddle.x) <= paddle.width / 2 + radius) {
+  const contact = paddleContact(lastX, lastY, ball, previousPaddleX);
+  if (contact !== null) {
     // Edges deflect the ball more sharply. Give center hits a slight
     // horizontal component so the ball cannot loop straight up and down.
-    const offset = Math.max(-1, Math.min(1, (ball.x - paddle.x) / (paddle.width / 2)));
+    const offset = Math.max(-1, Math.min(1, contact / (paddle.width / 2)));
     const angle = Math.abs(offset) < .08 ? (ball.vx < 0 ? -.08 : .08) : offset * 1.08;
     const speed = Math.min(545, Math.hypot(ball.vx, ball.vy) + 6);
     ball.y = paddle.y - radius;
@@ -303,18 +351,8 @@ function step(dt) {
       ball.x = lastX;
       ball.vx *= -1;
     }
-    hit(tile);
+    hit(tile, ball);
     break;
-  }
-  if (ball.y > height + radius) {
-    pickups = [];
-    lives--;
-    hud();
-    if (lives === 0) show('lost', 'Out of balls', `Final score · ${score}`, 'Try again');
-    else {
-      dockBall();
-      show('serve');
-    }
   }
 }
 
@@ -335,7 +373,7 @@ function shape(x, y, w, h, r, fill, outline) {
 function drawRoots(x, y) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.strokeStyle = '#efc488';
+  ctx.strokeStyle = '#a9b9cc';
   ctx.lineWidth = 1.25;
   ctx.lineCap = 'round';
   ctx.beginPath();
@@ -348,63 +386,17 @@ function drawRoots(x, y) {
   ctx.restore();
 }
 
-/** Grow a flower up from its anchor near the top edge of the brick. */
-function drawFlower(x, y, color, age, height) {
-  const progress = Math.min(1, Math.max(0, age / bloomDuration));
-  const growth = 1 - (1 - progress) ** 2;
-  const tip = -2 - (height - 2) * growth;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.strokeStyle = '#245334';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.quadraticCurveTo(-2, tip / 2, 1, tip);
-  ctx.stroke();
-  ctx.strokeStyle = '#86ed79';
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(-3.5, tip * .34, 4.5, 1.7, .44, 0, Math.PI * 2);
-  ctx.fillStyle = '#3f9b55';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(3.2, tip * .55, 4, 1.5, -.5, 0, Math.PI * 2);
-  ctx.fillStyle = '#86ed79';
-  ctx.fill();
-
-  ctx.translate(1, tip);
-  const opening = .22 + .78 * growth;
-  ctx.scale(opening, opening);
-  ctx.fillStyle = color;
-  ctx.strokeStyle = '#324433';
-  ctx.lineWidth = .7;
-  for (let petal = 0; petal < 5; petal++) {
-    const angle = petal * Math.PI * 2 / 5 - Math.PI / 2;
-    ctx.beginPath();
-    ctx.ellipse(Math.cos(angle) * 4.7, Math.sin(angle) * 4.7, 3.9, 2.9, angle, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-  ctx.fillStyle = '#fff1af';
-  ctx.beginPath();
-  ctx.arc(0, 0, 2.7, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-}
-
 // Draw the static gradient and dot grid once, then copy them into each frame.
 const backdrop = document.createElement('canvas');
 backdrop.width = width;
 backdrop.height = height;
 const bg = backdrop.getContext('2d');
 const gradient = bg.createLinearGradient(0, 0, 0, height);
-gradient.addColorStop(0, '#253c2b');
-gradient.addColorStop(1, '#14261c');
+gradient.addColorStop(0, '#182638');
+gradient.addColorStop(1, '#0a121e');
 bg.fillStyle = gradient;
 bg.fillRect(0, 0, width, height);
-bg.fillStyle = '#b0d6a020';
+bg.fillStyle = '#9db8d020';
 for (let y = 24; y < height; y += 16) {
   for (let x = 24; x < width; x += 16) bg.fillRect(x, y, 1.2, 1.2);
 }
@@ -412,30 +404,32 @@ for (let y = 24; y < height; y += 16) {
 /** Paint the board, including regrowth bars, particles, and the ball trail. */
 function draw() {
   ctx.drawImage(backdrop, 0, 0);
-  shape(15.5, 15.5, width - 31, height - 31, 10, null, '#73977370');
+  shape(15.5, 15.5, width - 31, height - 31, 10, null, '#647f9e70');
   for (const tile of tiles) {
     const { x, y, w, h, color, state } = tile;
     if (state === 'clear') {
-      shape(x, y, w, h, 6, null, '#78966f29');
+      shape(x, y, w, h, 6, null, '#6983a029');
     } else if (state === 'leaf') {
-      shape(x, y + 3, w, h, 6, '#0b170d80');
-      shape(x, y, w, h, 6, color);
-      shape(x + 2, y + 2, w - 4, h - 4, 4, null, '#efffd350');
-      // The row gap leaves room for the tallest blossom above the brick.
-      drawFlower(x + w / 2 - 17, y + 11, tile.flower, time - tile.bloomAt - .16, 16);
-      drawFlower(x + w / 2, y + 11, tile.flower, time - tile.bloomAt, 21);
-      drawFlower(x + w / 2 + 17, y + 11, tile.flower, time - tile.bloomAt - .3, 14);
+      shape(x, y + 3, w, h, 6, '#05091280');
+      shape(x, y, w, h, 6, tile.power?.color ?? color);
+      shape(x + 2, y + 2, w - 4, h - 4, 4, null, '#cadaeb35');
+      if (tile.power) {
+        ctx.fillStyle = '#111c2a';
+        ctx.font = 'bold 16px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillText(tile.power.mark, x + w / 2, y + 22);
+      }
     } else {
-      shape(x, y, w, h, 6, '#514131', '#906d49');
+      shape(x, y, w, h, 6, '#253040', '#596b80');
       drawRoots(x + w / 2, y + 14);
-      ctx.fillStyle = '#edb36d';
+      ctx.fillStyle = '#8ea4bb';
       ctx.fillRect(x + 5, y + 26, (w - 10) * Math.max(0, (tile.until - time) / 13), 2);
     }
   }
   for (const pickup of pickups) {
     shape(pickup.x - pickupRadius, pickup.y - pickupRadius,
-      pickupRadius * 2, pickupRadius * 2, 8, pickup.color, '#16281c');
-    ctx.fillStyle = '#182b1d';
+      pickupRadius * 2, pickupRadius * 2, 8, pickup.color, '#0a121e');
+    ctx.fillStyle = '#111c2a';
     ctx.font = 'bold 15px system-ui';
     ctx.textAlign = 'center';
     ctx.fillText(pickup.mark, pickup.x, pickup.y + 5);
@@ -446,20 +440,23 @@ function draw() {
     ctx.fillRect(p.x, p.y, 3, 3);
   }
   ctx.globalAlpha = 1;
-  if (mode === 'play') {
-    trail.push({ x: ball.x, y: ball.y });
-    if (trail.length > 7) trail.shift();
+  for (const ball of balls) {
+    const { trail } = ball;
+    if (mode === 'play') {
+      trail.push({ x: ball.x, y: ball.y });
+      if (trail.length > 7) trail.shift();
+    }
+    trail.forEach((point, i) => {
+      ctx.globalAlpha = .045 * i;
+      shape(point.x - 4, point.y - 4, 8, 8, 4, '#b2cee8');
+    });
+    ctx.globalAlpha = 1;
+    shape(ball.x - radius, ball.y - radius, radius * 2, radius * 2, radius, '#d8e6f3');
   }
-  trail.forEach((point, i) => {
-    ctx.globalAlpha = .045 * i;
-    shape(point.x - 4, point.y - 4, 8, 8, 4, '#ffe4a3');
-  });
-  ctx.globalAlpha = 1;
-  shape(paddle.x - paddle.width / 2, paddle.y, paddle.width, paddle.height, 7, '#caed92');
-  shape(paddle.x - paddle.width / 2 + 7, paddle.y + 3, paddle.width - 14, 2, 1, '#f2ffda9e');
-  shape(ball.x - radius, ball.y - radius, radius * 2, radius * 2, radius, '#ffe2a0');
+  shape(paddle.x - paddle.width / 2, paddle.y, paddle.width, paddle.height, 7, '#809bb8');
+  shape(paddle.x - paddle.width / 2 + 7, paddle.y + 3, paddle.width - 14, 2, 1, '#c6d9ee9e');
   if (mode === 'serve') {
-    ctx.fillStyle = '#edf4d9';
+    ctx.fillStyle = '#dbe6f3';
     ctx.font = 'bold 18px system-ui';
     ctx.textAlign = 'center';
     ctx.fillText('Press Space or tap to launch', width / 2, paddle.y - 72);

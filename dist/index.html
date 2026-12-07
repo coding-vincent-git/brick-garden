@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="style.css">
 <main>
   <header>
-    <div class="brand"><span class="emblem" aria-hidden="true">✿</span><div><h1>Brick Garden</h1><p>BOTANICAL ARCADE</p></div></div>
+    <div class="brand"><span class="emblem" aria-hidden="true">▦</span><div><h1>Brick Garden</h1></div></div>
     <button id="pause" type="button" disabled>Pause <kbd>P</kbd></button>
   </header>
   <div class="layout">
@@ -17,8 +17,8 @@
         <canvas id="field" width="1040" height="690" aria-label="Game board"></canvas>
         <div id="overlay">
           <div id="message">
-            <h2 id="headline">Ready to grow?</h2>
-            <p id="description">Break the leaves. Hit the exposed roots<br>before the bricks grow back.</p>
+            <h2 id="headline">Ready to play?</h2>
+            <p id="description">Break the bricks, then clear their roots before they regrow.</p>
             <button id="action" type="button">Play game <kbd>Space</kbd></button>
           </div>
         </div>
@@ -33,22 +33,23 @@
       </section>
       <section class="panel guide">
         <h2>Field guide</h2>
-        <div class="sample"><span class="chip leaf" aria-hidden="true">✿</span><div><strong>Canopy</strong><p>Hit a flowering brick to expose its roots.</p></div></div>
+        <div class="sample"><span class="chip leaf" aria-hidden="true">▰</span><div><strong>Brick</strong><p>Hit a brick to expose its roots.</p></div></div>
         <div class="sample"><span class="chip root" aria-hidden="true">♧</span><div><strong>Roots</strong><p>Hit the roots to clear the tile for good.</p></div></div>
         <div class="sample"><span class="chip timer" aria-hidden="true">◷</span><div><strong>Regrowth</strong><p>When the timer runs out, the canopy returns.</p></div></div>
       </section>
       <section class="panel guide">
         <h2>Power-ups</h2>
-        <p>Catch falling seeds with your paddle.</p>
+        <p>Hit a marked brick, then catch its power-up with the paddle.</p>
         <div class="sample"><span class="chip power-wide" aria-hidden="true">W</span><div><strong>Wide paddle</strong><p>Wider for 12 seconds.</p></div></div>
         <div class="sample"><span class="chip power-slow" aria-hidden="true">S</span><div><strong>Slow ball</strong><p>35% slower for 12 seconds.</p></div></div>
-        <div class="sample"><span class="chip power-ball" aria-hidden="true">+</span><div><strong>Extra ball</strong><p>Adds a ball, up to five.</p></div></div>
+        <div class="sample"><span class="chip power-ball" aria-hidden="true">+</span><div><strong>Extra life</strong><p>Adds a reserve ball, up to five.</p></div></div>
+        <div class="sample"><span class="chip power-multi" aria-hidden="true">×3</span><div><strong>Multiball</strong><p>Launches two more balls, up to five in play.</p></div></div>
         <p id="powers">No active effects</p>
       </section>
       <button id="restart" type="button">↻ &nbsp; Restart garden</button>
     </aside>
   </div>
-  <footer><span>✳</span> Clear every root to reach the next garden.</footer>
+  <footer>Clear every root to reach the next garden.</footer>
 </main>
 <!-- Load after the controls so game.js can bind to them immediately. -->
 <script src="game.js"></script>
