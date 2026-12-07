@@ -52,6 +52,84 @@ const keys = new Set();
 let tiles, wallBlocks, level, score, lives, mode, previousMode, time, particles, balls;
 let pickups, wideUntil, slowUntil, pickupNotice, noticeUntil;
 let spawnedBalls;
+let elapsed, recordKey, bestTime, audioContext;
+let lastBrickSound = -Infinity;
+const sessionRecords = new Map();
+const timeDisplay = byId('run-time');
+const bestDisplay = byId('best-time');
+
+function formatTime(seconds) {
+  const tenths = Math.floor(seconds * 10);
+  const minutes = String(Math.floor(tenths / 600)).padStart(2, '0');
+  const remainder = String(Math.floor(tenths / 10) % 60).padStart(2, '0');
+  return `${minutes}:${remainder}.${tenths % 10}`;
+}
+
+function updateClock() {
+  const label = formatTime(elapsed);
+  if (timeDisplay.textContent !== label) timeDisplay.textContent = label;
+}
+
+function loadBestTime() {
+  recordKey = `void-breaker:best:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
+  bestTime = sessionRecords.get(recordKey);
+  try {
+    const stored = Number(window.localStorage.getItem(recordKey));
+    if (Number.isFinite(stored) && stored > 0 && (bestTime === undefined || stored < bestTime)) bestTime = stored;
+  } catch {
+    // The session record still works when browser storage is unavailable.
+  }
+  bestDisplay.textContent = bestTime === undefined ? '—' : formatTime(bestTime);
+}
+
+function finishRun() {
+  const newBest = bestTime === undefined || elapsed < bestTime;
+  if (newBest) {
+    bestTime = elapsed;
+    sessionRecords.set(recordKey, elapsed);
+    try {
+      window.localStorage.setItem(recordKey, String(elapsed));
+    } catch {
+      // Keep the record for the current session.
+    }
+    bestDisplay.textContent = formatTime(bestTime);
+  }
+  const result = newBest ? 'New best' : 'Time';
+  show('won', 'All stages cleared!', `${result} · ${formatTime(elapsed)} · Score ${score}`, 'Play again');
+}
+
+function unlockAudio() {
+  if (!window.AudioContext) return;
+  try {
+    audioContext ??= new window.AudioContext();
+    if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+  } catch {
+    // Audio is optional, so the game can still run when the browser blocks it.
+  }
+}
+
+function playBrickSound() {
+  if (audioContext?.state !== 'running') return;
+  const now = audioContext.currentTime;
+  // Space out simultaneous hits so multiball does not produce a loud burst.
+  if (now - lastBrickSound < .032) return;
+  lastBrickSound = now;
+  const tone = audioContext.createOscillator();
+  const volume = audioContext.createGain();
+  tone.type = 'triangle';
+  tone.frequency.setValueAtTime(1180, now);
+  tone.frequency.exponentialRampToValueAtTime(620, now + .045);
+  volume.gain.setValueAtTime(.09, now);
+  volume.gain.exponentialRampToValueAtTime(.001, now + .055);
+  tone.connect(volume);
+  volume.connect(audioContext.destination);
+  tone.start(now);
+  tone.stop(now + .06);
+  tone.onended = () => {
+    tone.disconnect();
+    volume.disconnect();
+  };
+}
 
 function hud() {
   byId('score').textContent = String(score).padStart(4, '0');
@@ -62,6 +140,7 @@ function hud() {
 
 /** Change modes and synchronize the overlay and pause button. */
 function show(next, title = '', description = '', button = '') {
+  if (next === 'serve' && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
   mode = next;
   for (const control of Object.values(settings)) control.disabled = next !== 'intro';
   byId('overlay').hidden = ['play', 'serve'].includes(next);
@@ -130,6 +209,9 @@ function reset() {
   };
   level = score = 0;
   lives = 3;
+  elapsed = 0;
+  updateClock();
+  loadBestTime();
   fillStage();
   show('intro', 'Ready to play?', 'Clear the bricks. Hit wall segments repeatedly to open a path.', 'Play game');
 }
@@ -137,6 +219,7 @@ function reset() {
 function launch() {
   // Release button focus so Space can launch a replacement ball later.
   if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+  unlockAudio();
   const [ball] = balls;
   ball.vx = (level % 2 ? -1 : 1) * 155;
   ball.vy = -315 - level * 22;
@@ -155,14 +238,15 @@ function togglePause() {
 /** Route Space and the overlay button to the action for the current mode. */
 function act() {
   if (mode === 'paused') togglePause();
-  else if (mode === 'intro' || mode === 'serve') launch();
+  else if (mode === 'serve') launch();
+  else if (mode === 'intro') show('serve');
   else if (mode === 'next') {
     level++;
     fillStage();
-    launch();
+    show('serve');
   } else if (mode === 'lost' || mode === 'won') {
     reset();
-    launch();
+    show('serve');
   }
 }
 
@@ -214,6 +298,7 @@ window.addEventListener('blur', () => {
 function hit(tile, ball, face) {
   if (tile.power) pickups.push({ ...tile.power, x: tile.x + tile.w / 2, y: tile.y + tile.h });
   tile.cleared = true;
+  playBrickSound();
   if (tile.split) spawnSplitBalls(ball, face);
   score += 35;
   hud();
@@ -226,7 +311,7 @@ function hit(tile, ball, face) {
     });
   }
   if (tiles.every(brick => brick.cleared)) {
-    if (level === stages.length - 1) show('won', 'Stage cleared!', `Final score · ${score}`, 'Play again');
+    if (level === stages.length - 1) finishRun();
     else show('next', 'Stage cleared!', 'The next stage is ready.', 'Next stage');
   }
 }
@@ -300,6 +385,10 @@ function step(dt) {
   const direction = Number(keys.has('ArrowRight') || keys.has('KeyD')) - Number(keys.has('ArrowLeft') || keys.has('KeyA'));
   if (direction && ['play', 'serve'].includes(mode)) move(paddle.x + direction * runOptions.paddleSpeed * dt);
   if (mode !== 'play' && mode !== 'serve') return;
+  if (mode === 'play') {
+    elapsed += dt;
+    updateClock();
+  }
   time += dt;
   if (mode === 'play') updatePickups(dt);
   const nextWidth = time < wideUntil ? 164 : paddleWidth;

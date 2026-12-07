@@ -9,7 +9,8 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 | Action | Input |
 | --- | --- |
 | Move the paddle | Left and right arrow keys, A and D, or touch |
-| Start or launch | Space or Play game. Tap the board to launch a replacement ball. |
+| Get ready | Play game or Space |
+| Launch a waiting ball | Space or tap the board |
 | Pause or resume | P, Escape, or the Pause button |
 | Restart the run | Restart stage |
 
@@ -29,6 +30,8 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 `frame()` uses the browser's animation callback to schedule drawing. An accumulator feeds `step()` fixed intervals of 1/240 second, keeping collision distances consistent across refresh rates. Each step updates the paddle, stage clock, pickups, particles, and balls. `draw()` paints the latest state using a 1280 × 800 coordinate space. Touch input is scaled to match the displayed board. Keyboard controls move the paddle at 850 canvas pixels per second by default.
 
 ## Bricks and walls
+
+The timer counts only while balls are in play. Waiting to launch, pausing, and reading the stage-clear screen do not add time. Clearing all three stages records a best time in local browser storage for the selected layout, difficulty, and keyboard paddle speed. A brief synthesized sound plays when a brick breaks.
 
 All bricks break in one hit. Each of the nine brick clusters contains one split brick marked with a pale square. It sends two new balls away from the point of impact, up to the active-ball limit. Every wall is one square thick. Each wall square takes three hits, and surviving wall squares do not block progression.
 

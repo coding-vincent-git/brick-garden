@@ -35,6 +35,8 @@ aside { display: grid; gap: 14px; }
 .score strong { display: block; margin-top: 6px; font: 2.45rem/1 ui-monospace, monospace; color: #a8c1dc; }
 .numbers { justify-content: space-between; padding: 15px 17px; gap: 8px; }
 .numbers strong { display: block; margin-top: 6px; }
+.times { border-top: 1px solid #344960; }
+.times strong { color: #c1d4e9; font-variant-numeric: tabular-nums; }
 #lives { color: #b7c8dc; white-space: nowrap; }
 .guide { padding: 17px; }
 .guide h2 { font-size: 1.6rem; margin-bottom: 14px; }
