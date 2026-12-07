@@ -20,6 +20,7 @@ const powerUps = [
 const powerBrickColor = '#7893a9';
 const powerDuration = 12;
 const pickupRadius = 26;
+const pickupDrawRadius = 17;
 const maxLives = 8;
 const settings = {
   stage: byId('stage-choice'),
@@ -604,7 +605,9 @@ function fillStage() {
   // Give early stages a longer drill. Scale its reach sublinearly with
   // density so a compact bank can still survive more than one good return.
   const rank = stage.rank ?? level;
-  drillHits = Math.min(11, Math.round(5 * Math.sqrt(brickSize / cellSize)) + Number(rank < 3));
+  const baseDrill = Math.round(5 * Math.sqrt(brickSize / cellSize)) + Number(rank < 3);
+  // A slightly longer Classic drill can reach the next, more widely spaced split.
+  drillHits = Math.min(11, baseDrill) + (stage.classic ? 2 : 0);
   fractureRadius = stage.fractureRadius ?? Math.max(1, Math.min(2, Math.round(brickSize / cellSize) - 1));
   stageArtInvalid = true;
   dirtyBricks.clear();
@@ -651,7 +654,9 @@ function fillStage() {
   // Stagger split bricks across the interior instead of lining them up at the edge.
   const isInterior = ({ row, column }) => Boolean(grid[row - 1]?.[column] &&
     grid[row + 1]?.[column] && grid[row][column - 1] && grid[row][column + 1]);
-  const splitSpacing = runOptions.relaxed ? 3 : rank < 3 ? 4 : 5;
+  // Keep the opening splits; space interior splits farther apart on Classic grids.
+  const splitSpacing = stage.classic ? (runOptions.relaxed ? 4 : 6) :
+    runOptions.relaxed ? 3 : rank < 3 ? 4 : 5;
   for (const tile of tiles) {
     if (tile.row % 2 === 1 && (tile.column + Math.floor(tile.row / 2) + level) % splitSpacing === 0 &&
         isInterior(tile)) tile.split = true;
@@ -683,12 +688,7 @@ function fillStage() {
     const row = grid.findLast(line => line[column] && !line[column].split);
     if (row) row[column].rescue = true;
   }
-  const dropSpacing = runOptions.relaxed ? 3 : 5;
-  tiles.forEach((tile, index) => {
-    if (!tile.split && !tile.rescue && !tile.power && (index + level) % dropSpacing === 0) {
-      tile.power = powerUps[Math.floor((index + level) / dropSpacing) % powerUps.length];
-    }
-  });
+  placePickups(stage.classic);
   time = 0;
   stageStart = elapsed;
   lastCleanupProgress = lastRecovery = elapsed;
@@ -705,6 +705,28 @@ function fillStage() {
   dockBall();
   hud();
   updatePowerStatus();
+}
+
+function placePickups(classic) {
+  if (classic) {
+    const eligible = tiles.filter(tile => !tile.split && !tile.rescue);
+    const rate = runOptions.relaxed ? .04 : .025;
+    const limit = runOptions.relaxed ? 120 : 75;
+    const count = Math.min(eligible.length, limit, Math.round(tiles.length * rate));
+    for (let i = 0; i < count; i++) {
+      // Spread drops across the bank and keep extra reserves less common.
+      const index = Math.floor((i + .5) * eligible.length / count);
+      eligible[index].power = powerUps[Number(i % 4 === 3)];
+    }
+    return;
+  }
+
+  const spacing = runOptions.relaxed ? 3 : 5;
+  tiles.forEach((tile, index) => {
+    if (!tile.split && !tile.rescue && (index + level) % spacing === 0) {
+      tile.power = powerUps[Math.floor((index + level) / spacing) % powerUps.length];
+    }
+  });
 }
 
 /** Find a launch-aligned gate with no solid wall in front of it. */
@@ -1661,10 +1683,11 @@ function draw() {
   ctx.drawImage(brickLayer, 0, 0, width, height);
   ctx.drawImage(wallLayer, 0, 0, width, height);
   for (const pickup of pickups) {
-    shape(pickup.x - pickupRadius, pickup.y - pickupRadius,
-      pickupRadius * 2, pickupRadius * 2, 8, pickup.color, '#0a121e');
+    // The smaller artwork keeps the existing forgiving catch area.
+    const size = Math.max(pickupDrawRadius, 2.7 / displayScale);
+    shape(pickup.x - size, pickup.y - size, size * 2, size * 2, size * .32, pickup.color, '#0a121e');
     ctx.fillStyle = '#111c2a';
-    ctx.font = 'bold 38px system-ui';
+    ctx.font = `bold ${Math.round(size * 1.45)}px system-ui`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(pickup.symbol, pickup.x, pickup.y);

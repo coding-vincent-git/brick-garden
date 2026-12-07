@@ -109,6 +109,30 @@ const results = runInContext(source + `
 console.table(results);
 
 if (args.includes('--verify')) {
+  const classicMix = runInContext(`
+    ['standard', 'relaxed'].flatMap(difficulty => playerLayouts.map((_, index) => {
+      populateStageChoices(true);
+      settings.stage.value = String(campaignStageCount + index);
+      settings.difficulty.value = difficulty;
+      reset();
+      return {
+        difficulty, total: tiles.length,
+        split: tiles.filter(tile => tile.split).length,
+        wide: tiles.filter(tile => tile.power?.kind === 'wide').length,
+        extra: tiles.filter(tile => tile.power?.kind === 'ball').length,
+        rescue: tiles.filter(tile => tile.rescue).length,
+      };
+    }));
+  `, context);
+  for (const { difficulty, total, split, wide, extra, rescue } of classicMix) {
+    const relaxed = difficulty === 'relaxed';
+    const drops = Math.min(relaxed ? 120 : 75, Math.round(total * (relaxed ? .04 : .025)));
+    assert.equal(wide + extra, drops);
+    assert.equal(extra, Math.floor(drops / 4));
+    assert.equal(rescue, 3);
+    assert.ok(split / total <= (relaxed ? .13 : .09), 'Classic split density');
+  }
+
   const recovery = runInContext(`
     {
       populateStageChoices(false);
