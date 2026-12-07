@@ -26,7 +26,7 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 
 `reset()` starts a run at the first garden with three balls. `fillGarden()` turns the current layout into tiles and docks the ball. `act()` routes the player's primary action according to the current mode, such as launching, resuming, or advancing.
 
-`frame()` uses the browser's animation callback to schedule drawing. An accumulator feeds `step()` fixed intervals of 1/240 second, keeping collision distances consistent across refresh rates. Each step updates the paddle, garden clock, regrowth, particles, and ball. `draw()` paints the latest state using an 800 × 540 coordinate space. Pointer input is scaled to match the displayed board.
+`frame()` uses the browser's animation callback to schedule drawing. An accumulator feeds `step()` fixed intervals of 1/240 second, keeping collision distances consistent across refresh rates. Each step updates the paddle, garden clock, regrowth, particles, and ball. `draw()` paints the latest state using a 1040 × 690 coordinate space. Pointer input is scaled to match the displayed board. Keyboard controls move the paddle at 850 canvas pixels per second.
 
 ## Tile lifecycle
 
@@ -52,7 +52,7 @@ Catching another seed of the same timed type refreshes that effect. Pause freeze
 
 ## Modify the game
 
-- Edit `gardens` in `dist/game.js` to change the layouts. Use `1` for a tile and `0` for a gap. The current layouts fit within nine columns and five rows. For larger layouts, review the row-color palette and board spacing.
+- Edit `gardens` in `dist/game.js` to change the layouts. Use `1` for a tile and `0` for a gap. The current layouts fit within twelve columns and six rows. Keep rows the same length so the layout stays centered. For larger layouts, review the row-color palette and board spacing.
 - To change the regrowth duration, update both `hit()` and the bar calculation in `draw()`.
 - To tune difficulty, adjust the launch velocities in `launch()` or the paddle bounce angle and speed cap in `step()`.
 - Run `node --check dist/game.js` to check JavaScript syntax. For a browser smoke test, launch a ball, expose a root, and watch it regrow. Then clear an exposed root and check that the tile stays empty.

@@ -1,5 +1,5 @@
 /**
- * Browser entry point. The canvas uses a fixed 800 × 540 coordinate space
+ * Browser entry point. The canvas uses a fixed 1040 × 690 coordinate space
  * that CSS scales to fit. Positions are in canvas pixels, velocities in
  * pixels per second, and simulation durations in seconds.
  */
@@ -9,7 +9,8 @@ const byId = id => document.getElementById(id);
 const { width, height } = canvas;
 const radius = 7;
 const paddleWidth = 112;
-const paddle = { x: 400, y: 499, width: paddleWidth, height: 15 };
+const paddleSpeed = 850;
+const paddle = { x: width / 2, y: height - 41, width: paddleWidth, height: 15 };
 const powerUps = [
   { kind: 'wide', mark: 'W', color: '#d3f28f' },
   { kind: 'slow', mark: 'S', color: '#9be5ff' },
@@ -18,17 +19,20 @@ const powerUps = [
 const powerDuration = 12;
 const pickupRadius = 13;
 const maxLives = 5;
-const ball = { x: 400, y: 490, vx: 0, vy: 0 };
-const colors = ['#c4d77e', '#a9cd77', '#85b96a', '#6da65d', '#58955a'];
+const ball = { x: paddle.x, y: paddle.y - radius - 2, vx: 0, vy: 0 };
+const colors = ['#c4d77e', '#a9cd77', '#85b96a', '#6da65d', '#58955a', '#4d8656'];
 const flowers = ['#ff64b3', '#ffde47', '#c298ff', '#ff895c', '#55f0d5', '#ffb8ef'];
 const bloomDuration = 1.2;
 // Each string is a row. A 1 plants a tile, a 0 leaves a gap, and the row
 // index selects its canopy color from the palette above.
 const gardens = [
-  ['011111110', '111111111', '111111111', '011111110'],
-  ['110010011', '111111111', '011111110', '001111100', '000111000'],
-  ['101010101', '111111111', '011111110', '111111111', '101010101'],
+  ['001111111100', '011111111110', '111111111111', '111111111111', '111111111111', '011111111110'],
+  ['111011110111', '111111111111', '111111111111', '011111111110', '011111111110', '001111111100'],
+  ['101111111101', '111111111111', '111011110111', '111111111111', '111111111111', '101111111101'],
 ];
+const brickWidth = 66;
+const columnPitch = 78;
+const rowPitch = 51;
 const keys = new Set();
 // Modes: intro, serve, play, paused, next, lost, won.
 // The garden clock runs during play and while serving. Overlays freeze it.
@@ -65,9 +69,11 @@ function dockBall() {
 
 /** Build the current garden and reset its clock and positions. */
 function fillGarden() {
-  tiles = gardens[level].flatMap((row, r) => [...row].flatMap((cell, c) =>
+  const layout = gardens[level];
+  const left = (width - (layout[0].length - 1) * columnPitch - brickWidth) / 2;
+  tiles = layout.flatMap((row, r) => [...row].flatMap((cell, c) =>
     cell === '1' ? [{
-      x: 55 + c * 78, y: 61 + r * 51, w: 66, h: 32,
+      x: left + c * columnPitch, y: 61 + r * rowPitch, w: brickWidth, h: 32,
       color: colors[r], flower: flowers[(c + r * 2 + level) % flowers.length],
       bloomAt: -.52 + c * .025, state: 'leaf',
     }] : []));
@@ -233,7 +239,7 @@ function updatePickups(dt) {
  */
 function step(dt) {
   const direction = Number(keys.has('ArrowRight') || keys.has('KeyD')) - Number(keys.has('ArrowLeft') || keys.has('KeyA'));
-  if (direction && ['play', 'serve'].includes(mode)) move(paddle.x + direction * 510 * dt);
+  if (direction && ['play', 'serve'].includes(mode)) move(paddle.x + direction * paddleSpeed * dt);
   if (mode !== 'play' && mode !== 'serve') return;
   time += dt;
   if (mode === 'play') updatePickups(dt);
@@ -406,7 +412,7 @@ for (let y = 24; y < height; y += 16) {
 /** Paint the board, including regrowth bars, particles, and the ball trail. */
 function draw() {
   ctx.drawImage(backdrop, 0, 0);
-  shape(15.5, 15.5, 769, 509, 10, null, '#73977370');
+  shape(15.5, 15.5, width - 31, height - 31, 10, null, '#73977370');
   for (const tile of tiles) {
     const { x, y, w, h, color, state } = tile;
     if (state === 'clear') {
@@ -456,7 +462,7 @@ function draw() {
     ctx.fillStyle = '#edf4d9';
     ctx.font = 'bold 18px system-ui';
     ctx.textAlign = 'center';
-    ctx.fillText('Press Space or tap to launch', width / 2, 427);
+    ctx.fillText('Press Space or tap to launch', width / 2, paddle.y - 72);
   }
 }
 

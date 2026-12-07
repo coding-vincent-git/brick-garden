@@ -2,7 +2,7 @@
 * { box-sizing: border-box; }
 :root { color-scheme: dark; font-family: "Trebuchet MS", system-ui, sans-serif; color: #edf4d9; background: #111c16; }
 body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 40% 0%, #23392a, #111c16 73%); }
-main { max-width: 1210px; margin: auto; padding: 36px 30px 24px; }
+main { max-width: 1390px; margin: auto; padding: 36px 30px 24px; }
 header, .brand, .numbers, .board-footer { display: flex; align-items: center; }
 header { justify-content: space-between; padding-bottom: 24px; }
 .brand { gap: 14px; }
