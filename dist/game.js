@@ -214,7 +214,7 @@ function saveRecord(key, seconds) {
 
 function loadBestTime() {
   // Keep times on the revised course separate from the previous layout.
-  recordKey = `void-breaker:best:rear-lanes:${runOptions.stage}:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
+  recordKey = `void-breaker:best:fast-lanes:${runOptions.stage}:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
   bestTime = readRecord(recordKey);
   bestDisplay.textContent = bestTime === undefined ? '—' : formatTime(bestTime);
 }
@@ -472,22 +472,17 @@ function fillStage() {
   updatePowerStatus();
 }
 
-/** Align a shallow shot that crosses into the bank after rebounding off the ceiling. */
+/** Define a vertical entry, a horizontal overhead rail, and a rear exit. */
 function makeSideRoute(side, left, columns) {
   if (!side) return null;
   const sign = side === 'left' ? 1 : -1;
   const edge = side === 'left' ? left + 2 * brickSize : left + (columns - 2) * brickSize;
-  const angle = 8 * sign;
-  const ceiling = 16 + radius;
-  const launchY = paddle.y - radius - 2;
-  const travel = launchY - ceiling + brickTop - radius - ceiling;
-  const x = edge + 12 * sign - Math.tan(angle * Math.PI / 180) * travel;
-  return { sign, edge, angle, x };
+  return { sign, edge, x: edge - 100 * sign, railY: 48, exitX: edge + 12 * sign };
 }
 
 function blocksSideRoute(wall, route) {
-  const outer = route.x - route.sign * 22;
-  const inner = route.edge + route.sign * 32;
+  const outer = route.x - route.sign * 16;
+  const inner = route.exitX + route.sign * 16;
   return wall.x < Math.max(outer, inner) && wall.x + wall.w > Math.min(outer, inner);
 }
 
@@ -522,10 +517,15 @@ function launch() {
   unlockAudio();
   const [ball] = balls;
   const angle = aimAngle * Math.PI / 180;
-  const speed = 265 + level * 9 - (runOptions.relaxed ? 25 : 0);
+  const speed = stageBallSpeed();
   ball.vx = Math.sin(angle) * speed;
   ball.vy = -Math.cos(angle) * speed;
   show('play');
+}
+
+/** Use a fixed world speed regardless of display refresh rate. */
+function stageBallSpeed() {
+  return (runOptions.relaxed ? 340 : 390) + level * 10;
 }
 
 function adjustAim(amount) {
@@ -543,7 +543,7 @@ for (const [id, amount] of [['aim-left', -6], ['aim-right', 6]]) {
 routeAim.onclick = event => {
   if (mode === 'serve' && sideRoute) {
     move(sideRoute.x);
-    aimAngle = sideRoute.angle;
+    aimAngle = 0;
   }
   event.currentTarget.blur();
 };
@@ -696,7 +696,7 @@ function spawnSplitBalls(tile, ball, face) {
     const angle = center + (Math.random() - .5) * (index === 0 ? .13 : .28);
     const folded = Math.atan2(Math.cos(angle), Math.abs(Math.sin(angle)));
     const heading = clampBallAngle(folded);
-    const speed = 265 + Math.random() * 45;
+    const speed = stageBallSpeed() * (.88 + Math.random() * .14);
     spawnedBalls.push({
       x: tile.x + tile.w / 2, y: tile.y + tile.h / 2,
       vx: Math.sin(heading) * speed, vy: (Math.sin(angle) > 0 ? 1 : -1) * Math.cos(heading) * speed,
@@ -811,10 +811,36 @@ function paddleContact(lastX, lastY, ball, previousPaddleX) {
 }
 
 function advanceBall(ball, dt, previousPaddleX) {
+  if (ball.onRearRail) {
+    const nextX = ball.x + ball.vx * dt;
+    if (sideRoute.sign * (nextX - sideRoute.exitX) < 0) {
+      ball.x = nextX;
+    } else {
+      // The rail preserves speed and drops the ball vertically into the bank.
+      const remaining = Math.abs(nextX - sideRoute.exitX);
+      ball.x = sideRoute.exitX;
+      ball.y = sideRoute.railY + remaining;
+      ball.vy = Math.abs(ball.vx);
+      ball.vx = 0;
+      ball.onRearRail = false;
+    }
+    return;
+  }
   const lastX = ball.x;
   const lastY = ball.y;
   ball.x += ball.vx * dt;
   ball.y += ball.vy * dt;
+  if (sideRoute && ball.vy < 0 && lastY >= sideRoute.railY && ball.y < sideRoute.railY) {
+    const entry = lastX + (ball.x - lastX) * ((lastY - sideRoute.railY) / (lastY - ball.y));
+    if (Math.abs(entry - sideRoute.x) <= 12) {
+      ball.x = sideRoute.x;
+      ball.y = sideRoute.railY;
+      ball.vx = sideRoute.sign * Math.hypot(ball.vx, ball.vy);
+      ball.vy = 0;
+      ball.onRearRail = true;
+      return;
+    }
+  }
   if (ball.x < 16 + radius || ball.x > width - 16 - radius) {
     ball.x = Math.max(16 + radius, Math.min(width - 16 - radius, ball.x));
     ball.vx *= -1;
@@ -830,7 +856,7 @@ function advanceBall(ball, dt, previousPaddleX) {
     const offset = Math.max(-1, Math.min(1, contact / (paddle.width / 2)));
     const naturalAngle = Math.abs(offset) < .08 ? (ball.vx < 0 ? -.08 : .08) : offset * maxBallAngle;
     const angle = clampBallAngle(cleanupAngle(ball.x, naturalAngle));
-    const speed = Math.min(400 + level * 9, Math.hypot(ball.vx, ball.vy) + 3);
+    const speed = Math.min(stageBallSpeed() + 105, Math.hypot(ball.vx, ball.vy) + 5);
     ball.y = paddle.y - radius;
     ball.vx = Math.sin(angle) * speed;
     ball.vy = -Math.cos(angle) * speed;
@@ -991,14 +1017,34 @@ function drawAimGuide() {
   }
 }
 
+/** Draw the route as two square turns, distinct from the ordinary walls. */
+function drawSideRoute() {
+  const route = sideRoute;
+  ctx.save();
+  ctx.lineJoin = 'miter';
+  ctx.lineCap = 'butt';
+  ctx.beginPath();
+  ctx.moveTo(route.x, paddle.y - 18);
+  ctx.lineTo(route.x, route.railY);
+  ctx.lineTo(route.exitX, route.railY);
+  ctx.lineTo(route.exitX, brickTop - radius);
+  ctx.strokeStyle = preferences.contrast ? '#8ac7e8' : '#537c9a';
+  ctx.lineWidth = 28;
+  ctx.stroke();
+  ctx.strokeStyle = '#15283a';
+  ctx.lineWidth = 22;
+  ctx.stroke();
+  ctx.strokeStyle = '#c1e6f4';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([7, 7]);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function draw() {
   ctx.drawImage(backdrop, 0, 0);
   shape(15.5, 15.5, width - 31, height - 31, 10, null, '#647f9e70');
-  if (sideRoute) {
-    const x = Math.min(sideRoute.x, sideRoute.edge);
-    shape(x, 30, Math.abs(sideRoute.edge - sideRoute.x), paddle.y - 51, 8,
-      preferences.contrast ? '#8bbfde25' : '#79a8cd10', '#79a8cd65');
-  }
+  if (sideRoute) drawSideRoute();
   if (rescueReady) shape(16, height - 18, width - 32, 4, 2, rescueColor);
   for (const tile of tiles) {
     if (tile.cleared) continue;

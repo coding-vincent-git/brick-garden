@@ -55,7 +55,9 @@ Catching another pickup of the same timed type refreshes that effect. Pause free
 
 Each stage has an original silhouette, with shapes inspired by islands, ridges, pools, and channels. Destructible wall paths follow bends, with space between wall squares and adjacent bricks. Balls can travel through open lanes or through gaps they break. Falling pickups pass through walls. Serve angles, paddle returns, and newly split balls are limited to 46 degrees from vertical.
 
-Drift Islands, Crescent Reach, and Soft Arch feature a marked side lane with space above the bricks. Use Aim through side lane before serving to line up a shallow shot that hits the ceiling, then reaches a split brick from behind the bank. The preset only changes the paddle position and launch angle. Every stage also has a longer outer rampart.
+Drift Islands, Crescent Reach, and Soft Arch feature a marked overhead route. Use Align with side lane before serving, then send the ball straight up. At the top, the route carries it across horizontally and drops it vertically onto a split brick behind the bank. The route preserves ball speed, and its two turns apply only inside the overhead lane. Every stage also has a longer outer rampart.
+
+Standard launches span 390–480 canvas pixels per second. Relaxed launches span 340–430. Each paddle return adds 5 pixels per second, up to 105 above the stage's starting speed. Split balls use the same stage speed range as their baseline.
 
 ## Game settings
 
