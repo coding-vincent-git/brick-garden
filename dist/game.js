@@ -1,5 +1,5 @@
 /**
- * Browser entry point. The canvas uses a fixed 1280 × 800 coordinate space
+ * Browser entry point. The canvas uses a fixed 1440 × 900 coordinate space
  * that CSS scales to fit. Positions are in canvas pixels, velocities in
  * pixels per second, and simulation durations in seconds.
  */
@@ -38,6 +38,7 @@ const maxAimAssist = Math.PI / 15;
 const maxAngleDegrees = 46;
 const maxBallAngle = maxAngleDegrees * Math.PI / 180;
 const brickColumns = 56;
+const brickTop = 104;
 const circle = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1;
 
 // Contours are drawn on a common brick grid. Each stage pairs a distinct
@@ -51,6 +52,7 @@ const stages = [
   },
   {
     name: 'Drift Islands',
+    sideRoute: 'left',
     contains: (x, y) => circle(x, y, -.48, .43, .53, .46) || circle(x, y, .51, .52, .48, .44),
     walls: [[[1, 9], [3, 17], [10, 22]], [[53, 5], [64, 8], [72, 15]]],
   },
@@ -68,6 +70,7 @@ const stages = [
   },
   {
     name: 'Crescent Reach',
+    sideRoute: 'right',
     contains: (x, y) => circle(x, y, 0, .38, 1.05, .58) && !circle(x, y, .28, .62, .67, .36),
     walls: [[[3, 12], [7, 18], [17, 20]], [[57, 5], [65, 8], [71, 14]]],
   },
@@ -85,6 +88,7 @@ const stages = [
   },
   {
     name: 'Soft Arch',
+    sideRoute: 'left',
     contains: (x, y) => y > .04 + .18 * x * x && y < .92 - .1 * x * x &&
       (y < .37 + .65 * x * x || Math.abs(x) > .64),
     walls: [[[5, 12], [8, 18], [15, 22]], [[28, 10], [35, 7], [43, 7], [50, 11]], [[61, 23], [68, 20], [72, 15]]],
@@ -134,6 +138,8 @@ const sessionRecords = new Map();
 const timeDisplay = byId('run-time');
 const bestDisplay = byId('best-time');
 const aimControls = byId('aim-controls');
+const routeAim = byId('aim-route');
+let sideRoute;
 const preferenceKey = 'void-breaker:preferences';
 const volumeControl = byId('sound-volume');
 const muteControl = byId('sound-muted');
@@ -208,7 +214,7 @@ function saveRecord(key, seconds) {
 
 function loadBestTime() {
   // Keep times on the revised course separate from the previous layout.
-  recordKey = `void-breaker:best:chain-splits:${runOptions.stage}:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
+  recordKey = `void-breaker:best:rear-lanes:${runOptions.stage}:${Number(runOptions.dense)}:${Number(runOptions.relaxed)}:${runOptions.paddleSpeed}`;
   bestTime = readRecord(recordKey);
   bestDisplay.textContent = bestTime === undefined ? '—' : formatTime(bestTime);
 }
@@ -290,6 +296,7 @@ function show(next, title = '', description = '', button = '') {
   mode = next;
   if (next !== 'play' && next !== 'serve') clearKeyboardMovement();
   aimControls.hidden = next !== 'serve';
+  routeAim.hidden = !sideRoute || next !== 'serve';
   for (const control of Object.values(settings)) control.disabled = next !== 'intro';
   byId('overlay').hidden = ['play', 'serve'].includes(next);
   byId('headline').textContent = title;
@@ -312,7 +319,7 @@ function buildWalls(paths) {
   const blocks = new Map();
   const hp = level < 4 || runOptions.relaxed ? 2 : wallDurability;
   const addBlock = (column, row) => {
-    const x = 122 + column * wallSize;
+    const x = width / 2 - 518 + column * wallSize;
     const y = 28 + row * wallSize;
     blocks.set(column + ',' + row, { x, y, w: wallSize, h: wallSize, hp, maxHp: hp });
   };
@@ -370,18 +377,24 @@ function fillStage() {
   const columns = stage.columns ?? brickColumns;
   const rowCount = runOptions.dense ? 26 : 23;
   const left = (width - columns * brickSize) / 2;
-  const top = 54;
   const wallClearance = radius + 4;
-  wallBlocks = buildWalls(stage.walls);
+  sideRoute = makeSideRoute(stage.sideRoute, left, columns);
+  // A long outer rampart leaves the middle free for returns and split chains.
+  const rampartColumn = stage.sideRoute === 'left' || (!stage.sideRoute && level % 2) ? 79 : -6;
+  const paths = [...stage.walls, [[rampartColumn, 7], [rampartColumn, 39]]];
+  wallBlocks = buildWalls(paths).filter(wall => !sideRoute || !blocksSideRoute(wall, sideRoute));
   const grid = Array.from({ length: rowCount }, () => Array(columns));
   tiles = [];
   for (let row = 0; row < rowCount; row++) {
     for (let column = 0; column < columns; column++) {
       const u = 2 * (column + .5) / columns - 1;
       const v = (row + .5) / rowCount;
-      if (!stage.contains(u, v)) continue;
       const x = left + column * brickSize;
-      const y = top + row * brickSize;
+      const y = brickTop + row * brickSize;
+      if (sideRoute && (sideRoute.sign > 0 ? x < sideRoute.edge - .01 : x + brickSize > sideRoute.edge + .01)) continue;
+      const rearTarget = sideRoute && row < 2 &&
+        Math.abs(x + brickSize / 2 - sideRoute.edge) < 3 * brickSize;
+      if (!rearTarget && !stage.contains(u, v)) continue;
       if (wallBlocks.some(wall => x - wallClearance < wall.x + wall.w &&
           x + brickSize + wallClearance > wall.x && y - wallClearance < wall.y + wall.h &&
           y + brickSize + wallClearance > wall.y)) continue;
@@ -389,6 +402,10 @@ function fillStage() {
         x, y, row, column, w: brickSize, h: brickSize, cleared: false,
         color: brickBands[(Math.floor((row + 2 * Math.sin(u * 4)) / 3) + level + brickBands.length) % brickBands.length],
       };
+      // Reward a clean rear entry with a split brick on the first row.
+      if (rearTarget && row === 0 && Math.abs(x + brickSize / 2 - sideRoute.edge) < brickSize) {
+        tile.split = true;
+      }
       grid[row][column] = tile;
       tiles.push(tile);
     }
@@ -455,6 +472,25 @@ function fillStage() {
   updatePowerStatus();
 }
 
+/** Align a shallow shot that crosses into the bank after rebounding off the ceiling. */
+function makeSideRoute(side, left, columns) {
+  if (!side) return null;
+  const sign = side === 'left' ? 1 : -1;
+  const edge = side === 'left' ? left + 2 * brickSize : left + (columns - 2) * brickSize;
+  const angle = 8 * sign;
+  const ceiling = 16 + radius;
+  const launchY = paddle.y - radius - 2;
+  const travel = launchY - ceiling + brickTop - radius - ceiling;
+  const x = edge + 12 * sign - Math.tan(angle * Math.PI / 180) * travel;
+  return { sign, edge, angle, x };
+}
+
+function blocksSideRoute(wall, route) {
+  const outer = route.x - route.sign * 22;
+  const inner = route.edge + route.sign * 32;
+  return wall.x < Math.max(outer, inner) && wall.x + wall.w > Math.min(outer, inner);
+}
+
 function reset() {
   const selection = settings.stage.value || '0';
   runOptions = {
@@ -503,6 +539,14 @@ for (const [id, amount] of [['aim-left', -6], ['aim-right', 6]]) {
     event.currentTarget.blur();
   };
 }
+
+routeAim.onclick = event => {
+  if (mode === 'serve' && sideRoute) {
+    move(sideRoute.x);
+    aimAngle = sideRoute.angle;
+  }
+  event.currentTarget.blur();
+};
 
 /** Pause play or serving, then resume whichever mode was active. */
 function togglePause() {
@@ -950,6 +994,11 @@ function drawAimGuide() {
 function draw() {
   ctx.drawImage(backdrop, 0, 0);
   shape(15.5, 15.5, width - 31, height - 31, 10, null, '#647f9e70');
+  if (sideRoute) {
+    const x = Math.min(sideRoute.x, sideRoute.edge);
+    shape(x, 30, Math.abs(sideRoute.edge - sideRoute.x), paddle.y - 51, 8,
+      preferences.contrast ? '#8bbfde25' : '#79a8cd10', '#79a8cd65');
+  }
   if (rescueReady) shape(16, height - 18, width - 32, 4, 2, rescueColor);
   for (const tile of tiles) {
     if (tile.cleared) continue;

@@ -28,7 +28,7 @@ Open [dist/index.html](dist/index.html) in a browser. The game uses plain HTML, 
 
 `reset()` starts the selected stage with six reserve balls in Standard mode. `fillStage()` turns the current layout into tiles and docks the ball. `act()` routes the player's primary action according to the current mode, such as launching, resuming, or advancing in Campaign.
 
-`frame()` uses the browser's animation callback to schedule drawing. An accumulator feeds `step()` fixed intervals of 1/240 second, keeping collision distances consistent across refresh rates. Each step updates the paddle, stage clock, pickups, particles, and balls. `draw()` paints the latest state using a 1280 × 800 coordinate space. Touch input is scaled to match the displayed board. Keyboard movement ramps up over 240 milliseconds to a default top speed of 850 canvas pixels per second, and stops on release.
+`frame()` uses the browser's animation callback to schedule drawing. An accumulator feeds `step()` fixed intervals of 1/240 second, keeping collision distances consistent across refresh rates. Each step updates the paddle, stage clock, pickups, particles, and balls. `draw()` paints the latest state using a 1440 × 900 coordinate space. Touch input is scaled to match the displayed board. Keyboard movement ramps up over 240 milliseconds to a default top speed of 850 canvas pixels per second, and stops on release.
 
 ## Bricks and walls
 
@@ -54,6 +54,8 @@ Light blue-gray bricks release a pickup on their first hit. Its symbol identifie
 Catching another pickup of the same timed type refreshes that effect. Pause freezes the timers. Lose a reserve ball only when all balls in play have fallen. A new stage resets timed effects and keeps any remaining reserves.
 
 Each stage has an original silhouette, with shapes inspired by islands, ridges, pools, and channels. Destructible wall paths follow bends, with space between wall squares and adjacent bricks. Balls can travel through open lanes or through gaps they break. Falling pickups pass through walls. Serve angles, paddle returns, and newly split balls are limited to 46 degrees from vertical.
+
+Drift Islands, Crescent Reach, and Soft Arch feature a marked side lane with space above the bricks. Use Aim through side lane before serving to line up a shallow shot that hits the ceiling, then reaches a split brick from behind the bank. The preset only changes the paddle position and launch angle. Every stage also has a longer outer rampart.
 
 ## Game settings
 

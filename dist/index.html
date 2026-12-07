@@ -14,7 +14,7 @@
     <section class="game" aria-label="Void Breaker game">
       <div class="board">
         <!-- Canvas draws the board. Native buttons handle overlay actions. -->
-        <canvas id="field" width="1280" height="800" aria-label="Game board"></canvas>
+        <canvas id="field" width="1440" height="900" aria-label="Game board"></canvas>
         <div id="overlay">
           <div id="message">
             <h2 id="headline">Ready to play?</h2>
@@ -27,6 +27,7 @@
       <div id="aim-controls" class="aim-controls" aria-label="Launch angle" hidden>
         <button id="aim-left" type="button">Aim left <kbd>Q</kbd></button>
         <button id="aim-right" type="button">Aim right <kbd>E</kbd></button>
+        <button id="aim-route" type="button" hidden>Aim through side lane</button>
       </div>
     </section>
     <!-- game.js updates the scoreboard by ID as game state changes. -->
